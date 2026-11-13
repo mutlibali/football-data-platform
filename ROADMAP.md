@@ -44,16 +44,17 @@ flowchart LR
     git remote add origin https://github.com/mutlibali/football-data-platform.git
     git push -u origin main
     ```
-- [ ] **Step 0.3: Ensure Database Engine is Running**
+- [x] **Step 0.3: Ensure Database Engine is Running**
   - Launch Docker Desktop on Windows.
-  - Start the PostgreSQL container:
+  - Start the PostgreSQL container via Docker Compose:
     ```bash
-    docker start postgres-container-name
+    docker compose up -d
     ```
-  - Verify database connectivity using [chapter2_checkpoint.py](file:///c:/Users/Chad1/Desktop/FAL/chapter2_checkpoint.py):
+  - Verify database connectivity using [test_db_connection.py](file:///c:/Users/Chad1/Desktop/FAL/test_db_connection.py):
     ```bash
-    .\.venv\Scripts\python chapter2_checkpoint.py
+    .\.venv\Scripts\python test_db_connection.py
     ```
+  - Status: **PASSED (PostgreSQL 16.15 connected to football_db)**
 
 ---
 
