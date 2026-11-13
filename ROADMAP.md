@@ -21,27 +21,27 @@ flowchart LR
 ## Phase 0: Environment, Tooling & Version Control
 **Objective:** Establish source control, install Git, ensure Docker/Postgres connectivity, and secure the repository with `.gitignore`.
 
-- [ ] **Step 0.1: Install Git & Initialize Repository**
+- [x] **Step 0.1: Install Git & Initialize Repository**
   - Install Git via winget: `winget install --id Git.Git -e --source winget`
   - Verify executable in shell: `git --version`
   - Configure user credentials:
     ```bash
-    git config --global user.name "Your Name"
-    git config --global user.email "your.email@example.com"
+    git config --global user.name "Abdul Mutlib Ali"
+    git config --global user.email "mutlibali14@gmail.com"
     ```
   - Initialize local repository: `git init`
   - Ensure [.gitignore](file:///c:/Users/Chad1/Desktop/FAL/.gitignore) is present to prevent `.venv/`, raw data dumps, and log files from tracking.
   - Stage and create initial commit:
     ```bash
     git add .
-    git commit -m "feat: initial commit - core pipeline prototypes and charter"
+    git commit -m "feat: initial commit - data engineering architecture, roadmap and playbook"
     ```
-- [ ] **Step 0.2: Link to GitHub Remote**
-  - Create a new empty repository on GitHub (e.g. `football-data-platform`).
+- [x] **Step 0.2: Link to GitHub Remote**
+  - Create a new empty repository on GitHub (`mutlibali/football-data-platform`).
   - Link remote and push branch:
     ```bash
     git branch -M main
-    git remote add origin https://github.com/<your-username>/football-data-platform.git
+    git remote add origin https://github.com/mutlibali/football-data-platform.git
     git push -u origin main
     ```
 - [ ] **Step 0.3: Ensure Database Engine is Running**
