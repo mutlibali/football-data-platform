@@ -1,0 +1,207 @@
+# Football Analytics Data Engineering Roadmap
+
+This document outlines the step-by-step master plan to build, test, orchestrate, and showcase the **Football Analytics Data Platform** as a standalone, enterprise-grade Data Engineering project.
+
+---
+
+## Roadmap Overview
+
+```mermaid
+flowchart LR
+    P0["Phase 0\nGit & Tooling Setup"] --> P1["Phase 1\nScale Ingestion (Bronze)"]
+    P1 --> P2["Phase 2\nDimensional Modeling (Silver/Gold)"]
+    P2 --> P3["Phase 3\nData Quality & Testing"]
+    P3 --> P4["Phase 4\nOrchestration (Prefect)"]
+    P4 --> P5["Phase 5\nAnalytics Marts & Power BI"]
+    P5 --> P6["Phase 6\nDocumentation & GitHub Release"]
+```
+
+---
+
+## Phase 0: Environment, Tooling & Version Control
+**Objective:** Establish source control, install Git, ensure Docker/Postgres connectivity, and secure the repository with `.gitignore`.
+
+- [ ] **Step 0.1: Install Git & Initialize Repository**
+  - Install Git via winget: `winget install --id Git.Git -e --source winget`
+  - Verify executable in shell: `git --version`
+  - Configure user credentials:
+    ```bash
+    git config --global user.name "Your Name"
+    git config --global user.email "your.email@example.com"
+    ```
+  - Initialize local repository: `git init`
+  - Ensure [.gitignore](file:///c:/Users/Chad1/Desktop/FAL/.gitignore) is present to prevent `.venv/`, raw data dumps, and log files from tracking.
+  - Stage and create initial commit:
+    ```bash
+    git add .
+    git commit -m "feat: initial commit - core pipeline prototypes and charter"
+    ```
+- [ ] **Step 0.2: Link to GitHub Remote**
+  - Create a new empty repository on GitHub (e.g. `football-data-platform`).
+  - Link remote and push branch:
+    ```bash
+    git branch -M main
+    git remote add origin https://github.com/<your-username>/football-data-platform.git
+    git push -u origin main
+    ```
+- [ ] **Step 0.3: Ensure Database Engine is Running**
+  - Launch Docker Desktop on Windows.
+  - Start the PostgreSQL container:
+    ```bash
+    docker start postgres-container-name
+    ```
+  - Verify database connectivity using [chapter2_checkpoint.py](file:///c:/Users/Chad1/Desktop/FAL/chapter2_checkpoint.py):
+    ```bash
+    .\.venv\Scripts\python chapter2_checkpoint.py
+    ```
+
+---
+
+## Phase 1: High-Throughput Ingestion at Scale (Bronze Layer)
+**Objective:** Upgrade single-match scripts into a resilient, batch-oriented ingestion pipeline that extracts and loads all 380 Premier League 2015/16 matches (~1,000,000+ events) into PostgreSQL.
+
+- [ ] **Step 1.1: Refactor Ingestion for Multi-Match Batching**
+  - Modify [ingest.py](file:///c:/Users/Chad1/Desktop/FAL/ingest.py) to:
+    - Query `matches/2/27.json` to extract all 380 match metadata records.
+    - Upsert all match rows into `matches` table (`ON CONFLICT (match_id) DO UPDATE`).
+    - Stream event JSON payloads per match with automatic timeout retry logic.
+- [ ] **Step 1.2: Implement Chunked Upserts & Idempotency**
+  - Batch event insertions in chunks of 5,000 records using `psycopg2.extras.execute_values`.
+  - Maintain `ON CONFLICT (id) DO NOTHING` to guarantee fault tolerance (script can resume without duplicating data).
+- [ ] **Step 1.3: Execute Full Ingestion & Validate Row Counts**
+  - Run full-season ingestion script: `.\.venv\Scripts\python ingest.py`
+  - Verification query:
+    ```sql
+    SELECT COUNT(*) FROM matches; -- Expected: 380
+    SELECT COUNT(*) FROM events;  -- Expected: ~1,000,000+
+    ```
+- [ ] **Step 1.4: Stage & Commit Phase 1**
+  - `git commit -m "feat(ingest): scale ingestion engine to full 380 matches with batch upserts"`
+
+---
+
+## Phase 2: Dimensional Modeling with dbt (Silver & Gold Layers)
+**Objective:** Transition raw relational tables into a structured dimensional model (Star Schema) using dbt (data build tool).
+
+- [ ] **Step 2.1: Install and Initialize dbt**
+  - Install dbt Postgres adapter:
+    ```bash
+    .\.venv\Scripts\pip install dbt-postgres
+    ```
+  - Initialize project: `dbt init football_dbt`
+  - Configure `profiles.yml` with PostgreSQL connection parameters (`host: localhost`, `port: 5432`, `user: postgres`, `dbname: football_db`).
+  - Test connection: `dbt debug`
+- [ ] **Step 2.2: Build Staging Models (Silver Layer)**
+  - Create `models/staging/stg_matches.sql`: Clean column names, cast date formats.
+  - Create `models/staging/stg_events.sql`:
+    - Clean coordinate extractions (`location_x`, `location_y`).
+    - Apply explicit boolean normalization ([DEC-006](file:///c:/Users/Chad1/Desktop/FAL/DECISION_LOG.md#L125-L146)).
+    - Materialize as view or incremental table.
+- [ ] **Step 2.3: Build Core Marts (Gold Layer / Star Schema)**
+  - Dimension Tables:
+    - `dim_teams.sql`: Unique list of clubs with match appearance counts.
+    - `dim_players.sql`: Distinct player profiles, teams, and primary positions.
+    - `dim_matches.sql`: Match metadata, home/away scores, and match results.
+  - Fact Tables:
+    - `fct_events.sql`: Unified, conformed event fact table.
+    - `fct_take_ons.sql`: Port [resolve_take_ons.py](file:///c:/Users/Chad1/Desktop/FAL/resolve_take_ons.py) logic into dbt SQL: traverse `related_events` JSON array, join `Dribble` to `Dribbled Past` / `Duel`, and assign explicit attacker and defender IDs.
+- [ ] **Step 2.4: Execute dbt Compilation**
+  - Run `dbt run` and verify all models build successfully in PostgreSQL.
+- [ ] **Step 2.5: Stage & Commit Phase 2**
+  - `git commit -m "feat(dbt): create dimensional star schema and 1v1 take-ons mart"`
+
+---
+
+## Phase 3: Data Quality Gates & Contracts
+**Objective:** Implement automated data testing to ensure zero corrupted rows, enforce referential integrity, and validate spatial constraints.
+
+- [ ] **Step 3.1: Define Schema Tests in YAML**
+  - Add `models/staging/schema.yml` and `models/marts/schema.yml`.
+  - Assert `unique` and `not_null` on primary keys: `event_id`, `match_id`, `dribble_event_id`.
+  - Assert `relationships` (referential integrity): Ensure foreign keys in `fct_events` and `fct_take_ons` resolve to `dim_matches`, `dim_players`, and `dim_teams`.
+- [ ] **Step 3.2: Implement Custom Domain Tests**
+  - Write test macros or generic tests:
+    - Pitch boundaries: `location_x BETWEEN 0 AND 120` and `location_y BETWEEN 0 AND 80`.
+    - Match scores cannot be negative: `home_score >= 0 AND away_score >= 0`.
+    - Boolean outcome integrity: Outcome flag is not null for events that require an outcome.
+- [ ] **Step 3.3: Execute Test Suite**
+  - Run: `dbt test`
+  - Verify that 100% of defined tests pass.
+- [ ] **Step 3.4: Stage & Commit Phase 3**
+  - `git commit -m "test(dbt): implement schema tests and pitch domain assertions"`
+
+---
+
+## Phase 4: Workflow Orchestration & Resilience (Prefect)
+**Objective:** Eliminate manual script execution by orchestrating the end-to-end pipeline with automated retries, caching, and a local visual dashboard.
+
+- [ ] **Step 4.1: Install Prefect**
+  - Run: `.\.venv\Scripts\pip install prefect`
+- [ ] **Step 4.2: Build Orchestration Flow (`pipeline_flow.py`)**
+  - Create `@task` decorators for:
+    1. `check_db_connectivity`: Verify Postgres is reachable.
+    2. `run_bronze_ingestion`: Execute multi-match batch ingestion.
+    3. `run_dbt_models`: Execute `dbt run` programmatically.
+    4. `run_dbt_tests`: Execute `dbt test` as a blocking gate.
+  - Create `@flow` defining the pipeline DAG:
+    ```python
+    @flow(name="football-analytics-elt")
+    def main_pipeline():
+        if check_db_connectivity():
+            ingest_result = run_bronze_ingestion()
+            dbt_result = run_dbt_models(wait_for=[ingest_result])
+            run_dbt_tests(wait_for=[dbt_result])
+    ```
+- [ ] **Step 4.3: Add Fault Tolerance & Retries**
+  - Add `retries=3`, `retry_delay_seconds=10` on network-bound ingestion tasks.
+  - Validate pipeline execution via Prefect local UI: `prefect server start`.
+- [ ] **Step 4.4: Stage & Commit Phase 4**
+  - `git commit -m "feat(orchestration): automate ELT workflow with Prefect DAG and retries"`
+
+---
+
+## Phase 5: Analytical Marts & Power BI Reporting
+**Objective:** Deliver the business layer by connecting Power BI directly to the modeled Gold mart tables.
+
+- [ ] **Step 5.1: Connect Power BI to PostgreSQL**
+  - Open Power BI Desktop.
+  - Select **Get Data $\rightarrow$ PostgreSQL Database**.
+  - Server: `localhost:5432`, Database: `football_db`.
+  - Import tables: `dim_matches`, `dim_teams`, `dim_players`, `fct_events`, `fct_take_ons`.
+- [ ] **Step 5.2: Build Executive Tactical Dashboards**
+  - **Page 1: Team Style & Territory**
+    - Possession shares, passing volume, and defensive action zones per club.
+  - **Page 2: 1v1 Take-On Breakdown**
+    - Pitch coordinate scatter/heatmap showing successful take-ons vs. tackles by pitch zone.
+    - Slicers for Attacking Player, Defending Player, and Match.
+  - **Page 3: Defender Duel Leaderboard**
+    - Tackles won %, dribbled past frequency, and duel volume.
+- [ ] **Step 5.3: Save and Export Dashboard**
+  - Save report as `reports/tactical_analytics.pbix`.
+  - Export PDF / high-resolution screenshots for repository documentation.
+- [ ] **Step 5.4: Stage & Commit Phase 5**
+  - `git commit -m "feat(bi): create Power BI tactical analytics and 1v1 take-on report"`
+
+---
+
+## Phase 6: Documentation, Lineage & Final GitHub Release
+**Objective:** Polish the project documentation, generate interactive data catalogs, and publish a portfolio-grade repository.
+
+- [ ] **Step 6.1: Generate dbt Documentation & Lineage Graph**
+  - Run: `dbt docs generate`
+  - Export lineage DAG image to `docs/images/lineage_graph.png`.
+- [ ] **Step 6.2: Write Production README.md**
+  - Include:
+    - Architecture diagram (Bronze $\rightarrow$ Silver $\rightarrow$ Gold).
+    - Modern Data Stack overview (Postgres, dbt, Prefect, Power BI).
+    - Instructions to run locally with Docker and Prefect.
+    - Data quality test coverage and key metrics.
+    - Power BI dashboard screenshots.
+- [ ] **Step 6.3: Final Commit & Push to GitHub**
+  - `git add .`
+  - `git commit -m "docs: finalize production README, dbt lineage, and architecture overview"`
+  - `git push origin main`
+- [ ] **Step 6.4: Add GitHub Tags and Topics**
+  - Tag release: `git tag -a v1.0.0 -m "Production release v1.0.0"`
+  - `git push origin --tags`
+  - Add repository topics: `data-engineering`, `dbt`, `prefect`, `postgresql`, `etl`, `powerbi`, `sports-analytics`.
