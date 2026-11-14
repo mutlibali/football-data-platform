@@ -61,22 +61,22 @@ flowchart LR
 ## Phase 1: High-Throughput Ingestion at Scale (Bronze Layer)
 **Objective:** Upgrade single-match scripts into a resilient, batch-oriented ingestion pipeline that extracts and loads all 380 Premier League 2015/16 matches (~1,000,000+ events) into PostgreSQL.
 
-- [ ] **Step 1.1: Refactor Ingestion for Multi-Match Batching**
+- [x] **Step 1.1: Refactor Ingestion for Multi-Match Batching**
   - Modify [ingest.py](file:///c:/Users/Chad1/Desktop/FAL/ingest.py) to:
     - Query `matches/2/27.json` to extract all 380 match metadata records.
     - Upsert all match rows into `matches` table (`ON CONFLICT (match_id) DO UPDATE`).
     - Stream event JSON payloads per match with automatic timeout retry logic.
-- [ ] **Step 1.2: Implement Chunked Upserts & Idempotency**
+- [x] **Step 1.2: Implement Chunked Upserts & Idempotency**
   - Batch event insertions in chunks of 5,000 records using `psycopg2.extras.execute_values`.
   - Maintain `ON CONFLICT (id) DO NOTHING` to guarantee fault tolerance (script can resume without duplicating data).
-- [ ] **Step 1.3: Execute Full Ingestion & Validate Row Counts**
+- [x] **Step 1.3: Execute Full Ingestion & Validate Row Counts**
   - Run full-season ingestion script: `.\.venv\Scripts\python ingest.py`
   - Verification query:
     ```sql
     SELECT COUNT(*) FROM matches; -- Expected: 380
     SELECT COUNT(*) FROM events;  -- Expected: ~1,000,000+
     ```
-- [ ] **Step 1.4: Stage & Commit Phase 1**
+- [x] **Step 1.4: Stage & Commit Phase 1**
   - `git commit -m "feat(ingest): scale ingestion engine to full 380 matches with batch upserts"`
 
 ---

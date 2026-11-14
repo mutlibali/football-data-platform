@@ -18,6 +18,11 @@ This playbook breaks down essential, high-frequency Data Engineering concepts. F
 7. [Declarative ELT & In-Warehouse Modeling with dbt](#7-declarative-elt--in-warehouse-modeling-with-dbt)
 8. [Workflow Orchestration & Directed Acyclic Graphs (DAGs)](#8-workflow-orchestration--directed-acyclic-graphs-dags)
 9. [Data Contracts & Automated Quality Testing](#9-data-contracts--automated-quality-testing)
+10. [Pipeline Resumability & Crash Recovery](#10-pipeline-resumability--crash-recovery)
+11. [Network Resilience & Exponential Backoff](#11-network-resilience--exponential-backoff)
+12. [Batch Data Ingestion vs. Web Scraping](#12-batch-data-ingestion-vs-web-scraping)
+13. [Low-Level Database Drivers vs. ORM Abstractions](#13-low-level-database-drivers-vs-orm-abstractions)
+14. [Post-Ingestion Validation & Row Count Assertions](#14-post-ingestion-validation--row-count-assertions)
 
 ---
 
@@ -246,3 +251,199 @@ We define automated tests directly in dbt YAML:
 2. `relationships`: Every `fct_events.match_id` must exist in `dim_matches.match_id`.
 3. Pitch domain tests: Asserting that $0 \le location\_x \le 120$ and $0 \le location\_y \le 80$.
 If a single malformed row violates these rules, `dbt test` fails and prevents corrupted data from reaching the Power BI dashboard.
+
+---
+
+## 10. Pipeline Resumability & Crash Recovery
+
+```
+Run 1 (Crashes at Match #180):
+  Match #1   ✅ Loaded
+  Match #2   ✅ Loaded
+  ...
+  Match #179 ✅ Loaded
+  Match #180 ❌ Network timeout → Script crashes
+
+Run 2 (Automatic Resume):
+  Match #1   ⏭️ Already in DB → SKIP
+  Match #2   ⏭️ Already in DB → SKIP
+  ...
+  Match #179 ⏭️ Already in DB → SKIP
+  Match #180 ✅ Retried and loaded
+  Match #181 ✅ Loaded
+  ...
+  Match #380 ✅ Loaded
+```
+
+### The Theory
+A production ingestion pipeline must be **resumable**: if it fails halfway through processing 380 units of work, restarting it should not reprocess the first 179 completed units. The pipeline queries the target database to discover which work has already been completed, and begins from the next incomplete unit.
+
+This is distinct from **idempotency** (which prevents duplicates if the same row is re-inserted). Resumability is about **skipping entire completed work units** to avoid wasting time and network bandwidth.
+
+### In Our Football Platform
+In [ingest.py](file:///c:/Users/Chad1/Desktop/FAL/ingest.py), before the main ingestion loop begins:
+```python
+def get_already_ingested_match_ids(conn):
+    query = """
+        SELECT match_id FROM events
+        GROUP BY match_id HAVING COUNT(*) > 500;
+    """
+    with conn.cursor() as cur:
+        cur.execute(query)
+        return {row[0] for row in cur.fetchall()}
+```
+The script queries PostgreSQL for match IDs that already have a substantial number of events loaded (> 500, to filter out partially loaded matches). During the main loop, any match in this set is printed as `SKIPPED` and the loop moves to the next match instantly.
+
+### The "Why"
+- Downloading 380 JSON files over HTTP takes several minutes. Without resumability, every crash forces a full restart.
+- Combined with idempotency, this creates a **doubly fault-tolerant** pipeline: skipped matches save time, and any partially loaded match is safely re-ingested without duplicates.
+
+### Interview Talking Point
+> *"My pipeline checks which matches already exist in PostgreSQL before starting the ingestion loop. If it crashed at match 180, restarting skips matches 1-179 in seconds and resumes from 180. Combined with ON CONFLICT idempotency, the pipeline is fully crash-proof."*
+
+---
+
+## 11. Network Resilience & Exponential Backoff
+
+```
+Attempt 1: GET /events/3754217.json → ❌ Timeout
+  └─ Wait 2 seconds (backoff^1)
+Attempt 2: GET /events/3754217.json → ❌ Connection reset
+  └─ Wait 4 seconds (backoff^2)
+Attempt 3: GET /events/3754217.json → ✅ 200 OK (Success!)
+```
+
+### The Theory
+When a pipeline makes hundreds of HTTP requests in sequence, transient network failures (DNS hiccups, server overload, Wi-Fi drops) are inevitable. **Exponential backoff** is a retry strategy where each successive attempt waits exponentially longer before retrying:
+- Attempt 1 fails → wait $2^1 = 2$ seconds
+- Attempt 2 fails → wait $2^2 = 4$ seconds
+- Attempt 3 fails → wait $2^3 = 8$ seconds → give up and raise error
+
+This avoids **thundering herd** problems (hammering a struggling server with rapid retries that make the overload worse).
+
+### In Our Football Platform
+```python
+def fetch_with_retry(url, retries=3, backoff=2, timeout=15):
+    for attempt in range(1, retries + 1):
+        try:
+            resp = requests.get(url, timeout=timeout)
+            resp.raise_for_status()
+            return resp.json()
+        except (requests.RequestException, ValueError) as e:
+            if attempt < retries:
+                sleep_time = backoff ** attempt
+                print(f"  [Retry {attempt}/{retries}] {e}. Retrying in {sleep_time}s...")
+                time.sleep(sleep_time)
+            else:
+                raise RuntimeError(f"Exhausted {retries} retries: {e}")
+```
+Every one of the 380 match event downloads passes through this function. A momentary GitHub CDN hiccup at match #200 triggers a 2-second pause and retry rather than crashing the entire pipeline.
+
+### The "Why"
+- Without retries, a single dropped packet at match #200 wastes all the work from matches #1-199.
+- Without backoff, rapid-fire retries can trigger server-side rate limiting or IP bans.
+- The `timeout=15` parameter prevents the script from hanging indefinitely on a stalled connection.
+
+### Interview Talking Point
+> *"Every HTTP call in my ingestion pipeline uses exponential backoff with 3 retries and a 15-second timeout. This ensures transient network failures are handled gracefully without crashing the pipeline or overwhelming the source server."*
+
+---
+
+## 12. Batch Data Ingestion vs. Web Scraping
+
+### The Theory
+These two terms are frequently confused but represent fundamentally different data acquisition strategies:
+
+| Aspect | Web Scraping | Batch Data Ingestion (Our Approach) |
+| :--- | :--- | :--- |
+| **Source Format** | Unstructured HTML web pages | Pre-structured data files (JSON, CSV, Parquet) |
+| **Fragility** | Breaks when the website changes its layout | Stable — structured files rarely change format |
+| **Legal Risk** | Often violates Terms of Service | Fully authorized (open data, public APIs) |
+| **Tooling** | BeautifulSoup, Selenium, Scrapy | `requests` library, API clients |
+| **Data Quality** | Messy, requires heavy parsing | Clean, machine-readable from source |
+
+### In Our Football Platform
+StatsBomb publishes pre-structured JSON files on a public GitHub repository. Our pipeline sends standard HTTP GET requests to download these files — identical to how a browser downloads a PDF. No HTML parsing, no bot detection bypassing, no page rendering required.
+
+### Interview Talking Point
+> *"My pipeline performs batch data ingestion over HTTP from StatsBomb's public open-data repository. It downloads pre-structured JSON files directly — this is not web scraping, which involves parsing unstructured HTML and carries legal and reliability risks."*
+
+---
+
+## 13. Low-Level Database Drivers vs. ORM Abstractions
+
+```
+┌─────────────────────────────────────────────────────┐
+│             Application Code (Python)               │
+├─────────────────────┬───────────────────────────────┤
+│   SQLAlchemy ORM    │     Direct psycopg2           │
+│  ┌───────────────┐  │                               │
+│  │ Python Objects │  │                               │
+│  │ State Tracking │  │                               │
+│  │ Relationship   │  │                               │
+│  │ Mapping        │  │                               │
+│  └───────┬───────┘  │                               │
+│          ▼          │                               │
+│    psycopg2 driver  │     psycopg2 driver           │
+│  (hidden inside)    │     (used directly)           │
+├─────────────────────┴───────────────────────────────┤
+│              PostgreSQL Wire Protocol               │
+├─────────────────────────────────────────────────────┤
+│                   PostgreSQL                        │
+└─────────────────────────────────────────────────────┘
+```
+
+### The Theory
+- **ORM (Object Relational Mapper) — e.g. SQLAlchemy:** Wraps every database row into a Python object. Tracks whether each object has been modified, manages relationships between objects, and auto-generates SQL. Ideal for web applications (Django, Flask) where developers interact with individual records (create a user, update a profile).
+- **Low-Level Driver — e.g. `psycopg2`:** A direct Python-to-PostgreSQL bridge that sends raw SQL commands over the network wire with minimal overhead. No object creation, no state tracking.
+- **Critical Insight:** SQLAlchemy internally uses `psycopg2` as its database driver. Using `psycopg2` directly eliminates the ORM abstraction layer entirely.
+
+### In Our Football Platform
+For bulk-loading 1,000,000+ event rows, ORM overhead is catastrophic:
+- SQLAlchemy would create 1,000,000 Python objects, track their state, and generate individual INSERT statements. This results in **10x-50x slower writes** and high memory consumption.
+- `psycopg2.extras.execute_values` compiles thousands of rows into a single SQL payload and sends it over one network round-trip with C-level optimized parsing.
+
+### The "Why"
+- **Data Engineers** build high-throughput pipelines → use low-level drivers (`psycopg2`, `cx_Oracle`, `pyodbc`).
+- **Web Developers** build interactive applications → use ORMs (SQLAlchemy, Django ORM, Prisma).
+- Both are valid tools. The engineering maturity lies in knowing **when to use which**.
+
+### Interview Talking Point
+> *"I chose psycopg2 directly over SQLAlchemy because ORM object-tracking overhead is prohibitive at 1M+ rows. Since SQLAlchemy uses psycopg2 under the hood anyway, going direct gives us maximum throughput with execute_values while eliminating the abstraction tax."*
+
+---
+
+## 14. Post-Ingestion Validation & Row Count Assertions
+
+### The Theory
+**Silent data loss** is the most dangerous failure mode in data engineering. A pipeline that completes without errors but loads only 350 out of 380 matches — with no warning — will produce incorrect dashboard metrics that stakeholders trust as truth.
+
+Post-ingestion validation is the practice of running automated sanity checks immediately after loading to verify:
+1. **Row counts** match expected volumes.
+2. **Distinct key counts** confirm no matches were silently dropped.
+3. **Domain boundaries** hold (no impossible values like negative scores or coordinates outside the pitch).
+
+### In Our Football Platform
+```python
+def validate_ingestion_counts(conn):
+    cur.execute("SELECT COUNT(*) FROM matches;")
+    match_count = cur.fetchone()[0]           # Expected: 380
+
+    cur.execute("SELECT COUNT(*) FROM events;")
+    event_count = cur.fetchone()[0]           # Expected: ~1,000,000+
+
+    cur.execute("SELECT COUNT(DISTINCT match_id) FROM events;")
+    distinct_matches = cur.fetchone()[0]      # Expected: 380
+
+    if match_count == 380 and distinct_matches == 380 and event_count > 900000:
+        print(">> STATUS: PASSED")
+    else:
+        print(">> STATUS: INCOMPLETE")
+```
+
+### The "Why"
+- An empty JSON response from GitHub (e.g. `[]`) would insert 0 events for that match without raising any Python error. Without validation, this silent failure goes unnoticed.
+- This is the **first quality gate** in the pipeline. More sophisticated tests (referential integrity, pitch coordinate boundaries, boolean consistency) are added in Phase 3 using dbt tests.
+
+### Interview Talking Point
+> *"After ingestion completes, my pipeline runs automated row count assertions — verifying exactly 380 matches and approximately 1M+ events. This catches silent data loss from empty API responses or dropped connections before any downstream processing begins. It's the Bronze Layer's quality gate before dbt tests take over in later phases."*
