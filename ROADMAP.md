@@ -111,8 +111,8 @@ flowchart LR
 - [x] **Step 2.4: Execute dbt Compilation**
   - Run `dbt run` and verify all models build successfully in PostgreSQL.
   - Status: **PASSED (All 7 models - 2 staging views + 5 physical Gold mart tables compiled in PostgreSQL in 12.45s)**
-- [ ] **Step 2.5: Stage & Commit Phase 2**
-  - `git commit -m "feat(dbt): create dimensional star schema and 1v1 take-ons mart"`
+- [x] **Step 2.5: Stage & Commit Phase 2**
+  - Status: **COMMITTED (`feat(dbt): create dimensional star schema and 1v1 take-ons mart`)**
 
 ---
 
