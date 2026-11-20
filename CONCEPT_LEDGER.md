@@ -139,6 +139,59 @@ A running inventory of all fundamental Computer Science, Data Engineering, and D
 * **Definition:** Automated verification queries executed immediately after ingestion to confirm that the expected number of records were successfully loaded. Acts as the first line of defense against silent data loss (e.g. a match file returning empty, a network timeout dropping records, or a schema mismatch causing inserts to fail silently).
 * **Where Used:** `validate_ingestion_counts()` in [ingest.py](file:///c:/Users/Chad1/Desktop/FAL/ingest.py) asserts `matches = 380` and `events > 900,000`.
 
+### 21. Declarative ELT (Extract, Load, Transform) & Pushdown Computation
+* **Category:** Data Engineering / Architecture
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** Loading raw data into the analytical store first and pushing all transformation processing into the database engine using declarative SQL, rather than performing in-memory transformation in Python application servers (ETL). Eliminates network transfer bottlenecks and scales with the database engine.
+* **Where Used:** Migrating all data cleaning and aggregation from procedural Python scripts into dbt running natively on PostgreSQL.
+
+### 22. Automated Lineage Graphs & Topological Sorting (`ref()`)
+* **Category:** Data Engineering / Graph Theory
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** Using declarative model references (`{{ ref('model_name') }}`) instead of hardcoded table names. The tool automatically resolves dependencies into a Directed Acyclic Graph (DAG) and executes models in topological order, running independent nodes in parallel across multiple worker threads.
+* **Where Used:** Linking `stg_events` into downstream marts (`fct_take_ons`, `dim_players`, `fct_events`).
+
+### 23. Declarative Source Decoupling (`_sources.yml` & `source()`)
+* **Category:** Data Governance / Data Engineering
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** Isolating raw physical table locations and names into a single YAML configuration file, abstracting them via `{{ source('source_name', 'table_name') }}` in transformation code. Decouples pipeline logic from physical ingestion schema locations and enables data freshness testing.
+* **Where Used:** `football_dbt/models/staging/_sources.yml` mapping raw `public.matches` and `public.events`.
+
+### 24. Materialization Governance (Views vs. Physical Tables)
+* **Category:** Database Systems / Performance Engineering
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** Managing how transformed models are physically stored in the database:
+  * **Views:** Virtual queries that consume 0 MB of disk storage and calculate results at query time; optimal for lightweight staging and intermediate transformations.
+  * **Tables:** Physically materialized datasets on disk; consumes disk storage but provides sub-second query performance for downstream BI reporting tools.
+* **Where Used:** Staging models (`stg_matches`, `stg_events`) configured as views; Gold analytical marts (`dim_*`, `fct_*`) configured as physical tables in `dbt_project.yml`.
+
+### 25. Modular CTE (Common Table Expression) Architecture Pattern
+* **Category:** Software Engineering / SQL Design Patterns
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** Structuring every data model using a standard 3-phase CTE flow: (1) **Import CTEs** to isolate upstream model extraction, (2) **Transformation/Logical CTEs** to rename, cast, and compute metrics, and (3) a single **Final Select** statement. Eliminates nested subqueries and creates modular, maintainable, and debuggable code.
+* **Where Used:** All 7 dbt staging and mart models.
+
+### 26. Kimball Star Schema Dimensional Modeling in Practice
+* **Category:** Data Warehouse Architecture
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** An enterprise data warehouse modeling technique that partitions data into:
+  * **Dimension Tables (`dim_`):** Contextual business entities (who, where, when) with non-redundant primary keys (e.g. `dim_teams`, `dim_players`, `dim_matches`).
+  * **Fact Tables (`fct_`):** Event telemetry and numerical metrics referencing dimensions via foreign keys (e.g. `fct_events`, `fct_take_ons`).
+  * **Benefit:** Eliminates many-to-many join hazards and enables seamless $1:\infty$ drill-downs in Power BI.
+* **Where Used:** `models/marts/` directory structuring the Gold layer.
+
+### 27. Semi-Structured Relational Flattening (JSONB Array Unnesting)
+* **Category:** Data Engineering / Database Systems
+* **First Introduced:** Phase 2 (dbt Modeling)
+* **Definition:** Expanding ragged nested JSON arrays into discrete relational rows using set-based database operators (`jsonb_array_elements_text`) and lateral joins, enabling relational queries and joins across semi-structured payload attributes without python loops.
+* **Where Used:** Resolving `related_events` in `fct_take_ons.sql` to identify confronting defenders.
+
+### 28. Declarative Data Quality Contracts (`dbt test`)
+* **Category:** Data Quality / Reliability Engineering
+* **First Introduced:** Phase 2 (dbt Testing)
+* **Definition:** Specifying automated, repeatable data quality rules directly in version-controlled YAML files (`unique`, `not_null`, `relationships`, `accepted_values`). Tests compile to SQL assertions that fail fast if violating rows exist, ensuring corrupted or duplicate records never enter business reporting layers.
+* **Where Used:** Validated 100% uniqueness and nullability constraints across 1.3M+ events and 380 matches.
+
 ---
 
 ## Phase 1 Interview Questions & Answers
@@ -166,3 +219,25 @@ A running inventory of all fundamental Computer Science, Data Engineering, and D
 
 ### Q8: "Why batch inserts of 5,000 instead of inserting all 1M rows at once?"
 > "Loading all 1,000,000 records into Python memory simultaneously risks memory exhaustion on constrained environments. Chunking at 5,000 rows balances throughput (fewer network round-trips than row-by-row) against memory safety (each chunk is committed and released). It also provides natural transaction boundaries — if a chunk fails, only that chunk needs to be retried."
+
+---
+
+## Phase 2 Interview Questions & Answers
+
+### Q9: "Why use dbt instead of performing transformations in Python with Pandas?"
+> "Pandas processes data in application server RAM, which becomes an operational bottleneck and causes Out-of-Memory (OOM) failures when scaling beyond single machines. dbt leverages ELT and in-database pushdown: data is loaded directly into PostgreSQL, and transformations execute using the database engine's optimized query planner and parallel compute. Furthermore, dbt provides version-controlled lineage graphs, automated testing, and documentation out of the box."
+
+### Q10: "How does dbt know the order in which to run models?"
+> "dbt builds a Directed Acyclic Graph (DAG) by parsing `{{ ref('model_name') }}` and `{{ source() }}` macros in the code. It performs a topological sort on this dependency graph to determine the exact execution sequence. Models that don't depend on each other are executed in parallel across available worker threads (we ran with 4 threads)."
+
+### Q11: "Explain your materialization strategy between Staging and Marts."
+> "Staging models (`stg_matches`, `stg_events`) are materialized as views. Since they only perform 1-to-1 cleaning, casting, and renaming, keeping them as views saves disk storage and avoids data duplication. Gold analytical marts (`dim_*`, `fct_*`) are materialized as physical tables so that Power BI queries can read pre-computed, indexed results instantaneously without re-executing transformations on every dashboard interaction."
+
+### Q12: "How did you implement the 1v1 take-ons graph resolution in SQL?"
+> "In StatsBomb, an attacker's `Dribble` event contains a nested JSON array of `related_events` referencing defensive reactions. In `fct_take_ons.sql`, we unnested this JSONB array using `jsonb_array_elements_text()` and performed a set-based self-join back to `stg_events` filtered on `event_type IN ('Dribbled Past', 'Duel')`. Using `ROW_NUMBER() OVER (PARTITION BY dribble_event_id ORDER BY ...)`, we deterministically paired each dribbler with their exact primary confronting defender, resolving 13,721 1v1 duels in 5.28 seconds."
+
+### Q13: "What is the difference between a Fact table and a Dimension table in your project?"
+> "Dimension tables provide the business context: `dim_teams` contains club attributes and full season standings, `dim_players` holds 554 player profiles with primary positions, and `dim_matches` lists match metadata. Fact tables contain the numerical measurements and event telemetry: `fct_events` records all 1.3M match actions, and `fct_take_ons` captures 1v1 duels. Foreign keys in our fact tables connect directly to the primary keys of our dimensions, forming a classic Kimball Star Schema."
+
+### Q14: "How do you test data quality in your dbt models?"
+> "We declare data contracts in YAML files using dbt generic tests: `unique` and `not_null` on primary keys (`match_id`, `event_id`, `dribble_event_id`). Behind the scenes, dbt compiles these into SQL queries that count violating rows. A test passes only if zero violating rows are returned. In Phase 2, we tested all 1.3M+ events and verified 100% data integrity in ~7 seconds."

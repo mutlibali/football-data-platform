@@ -211,7 +211,48 @@ Traditional pipelines used **ETL** (Extract $\rightarrow$ Transform in Python $\
 - **Why dbt?** It brings software engineering best practices to SQL: version control, modularity (`ref()`), automated lineage graphs, and automated testing.
 
 ### In Our Football Platform ([DEC-103](file:///c:/Users/Chad1/Desktop/FAL/DECISION_FRAMEWORK.md#L71-L76))
-Instead of writing spaghetti SQL queries in Python strings, we write clean, declarative SQL models in dbt. dbt manages dependencies automatically: it knows `fct_take_ons` depends on `stg_events`, which depends on raw `events`.
+Instead of writing spaghetti SQL queries or looping through dataframes in Python, we write clean, declarative SQL models in dbt. dbt compiles and executes all transformations natively inside PostgreSQL:
+
+#### 1. Layered Directory & Materialization Strategy
+* **Staging (`models/staging/`):** Materialized as **views** (`stg_matches`, `stg_events`). Performs 1-to-1 cleaning, data type casting, string trimming, and boolean normalization (`COALESCE(is_outcome_success, FALSE) AS is_successful`). Zero disk storage overhead.
+* **Marts (`models/marts/`):** Materialized as **physical tables**. Structures data into Kimball Star Schema dimensions (`dim_teams`, `dim_players`, `dim_matches`) and facts (`fct_events`, `fct_take_ons`) for sub-second analytical queries.
+
+#### 2. Declarative DAG Dependencies (`ref()`)
+Models never hardcode physical schemas. Downstream models call `{{ ref('model_name') }}`:
+```sql
+-- Inside models/marts/fct_take_ons.sql
+WITH events AS (
+    SELECT * FROM {{ ref('stg_events') }}
+)
+```
+dbt automatically performs a topological sort, determining that `stg_events` must compile before `fct_take_ons`, and parallelizes independent models across worker threads.
+
+#### 3. In-Database Graph Resolution (1v1 Take-Ons)
+StatsBomb links an attacker's `Dribble` to defending actions via a nested JSON array `related_events`. Rather than running Python dictionaries, we resolve this directly in PostgreSQL using `jsonb_array_elements_text()` and lateral self-joins:
+```sql
+WITH unnested_related AS (
+    SELECT
+        d.dribble_event_id,
+        rel.related_id::uuid AS related_event_id
+    FROM dribbles d
+    CROSS JOIN LATERAL jsonb_array_elements_text(d.related_events) AS rel(related_id)
+    WHERE d.related_events IS NOT NULL
+),
+matched_defenders AS (
+    SELECT
+        u.dribble_event_id,
+        e.player_name AS defender_name,
+        ROW_NUMBER() OVER (
+            PARTITION BY u.dribble_event_id
+            ORDER BY CASE WHEN e.event_type = 'Dribbled Past' THEN 1 ELSE 2 END
+        ) AS rank_order
+    FROM unnested_related u
+    JOIN {{ ref('stg_events') }} e 
+      ON u.related_event_id = e.event_id 
+     AND e.event_type IN ('Dribbled Past', 'Duel')
+)
+```
+This resolves all **13,721 1v1 take-ons across 380 matches in 5.28 seconds**.
 
 ---
 
