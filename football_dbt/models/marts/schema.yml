@@ -1,0 +1,179 @@
+version: 2
+
+models:
+  - name: dim_matches
+    description: "Conformed dimension containing match results, dates, and final scores for all 380 fixtures"
+    columns:
+      - name: match_id
+        description: "Primary key: unique match identifier"
+        tests:
+          - unique
+          - not_null
+
+      - name: match_date
+        description: "Date of match"
+        tests:
+          - not_null
+
+      - name: home_team_name
+        description: "Home club name"
+        tests:
+          - not_null
+
+      - name: away_team_name
+        description: "Away club name"
+        tests:
+          - not_null
+
+      - name: home_team_score
+        description: "Goals scored by home team"
+        tests:
+          - not_null
+
+      - name: away_team_score
+        description: "Goals scored by away team"
+        tests:
+          - not_null
+
+      - name: total_goals
+        description: "Total goals scored in the match"
+        tests:
+          - not_null
+
+      - name: match_result
+        description: "Match outcome category"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['home_win', 'away_win', 'draw']
+
+  - name: dim_players
+    description: "Conformed dimension containing unique player profiles with primary team, position, and default unknown member"
+    columns:
+      - name: player_id
+        description: "Surrogate key for player (0 represents Unknown Defender)"
+        tests:
+          - unique
+          - not_null
+
+      - name: player_name
+        description: "Natural key: Full distinct player name"
+        tests:
+          - unique
+          - not_null
+
+      - name: primary_team_name
+        description: "Club where player recorded the most appearances"
+        tests:
+          - not_null
+
+      - name: primary_position_name
+        description: "Primary playing position of player"
+        tests:
+          - not_null
+
+  - name: dim_teams
+    description: "Conformed dimension table representing the 20 Premier League clubs, standings, and season statistics"
+    columns:
+      - name: team_id
+        description: "Surrogate primary key for club"
+        tests:
+          - unique
+          - not_null
+
+      - name: team_name
+        description: "Official club name"
+        tests:
+          - unique
+          - not_null
+
+      - name: total_matches_played
+        description: "Season match count (must equal 38 for all clubs in a full Premier League campaign)"
+        tests:
+          - not_null
+
+      - name: total_points
+        description: "Final season league points"
+        tests:
+          - not_null
+
+  - name: fct_events
+    description: "Central fact table containing all 1,313,773 match events with pitch coordinates and spatial metrics"
+    columns:
+      - name: event_id
+        description: "Primary key: event UUID"
+        tests:
+          - unique
+          - not_null
+
+      - name: match_id
+        description: "Foreign key linking event to dim_matches"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_matches')
+              field: match_id
+
+      - name: team_name
+        description: "Foreign key linking event to dim_teams"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_teams')
+              field: team_name
+
+      - name: event_type
+        description: "Event classification type"
+        tests:
+          - not_null
+
+      - name: is_successful
+        description: "Flag indicating whether action succeeded"
+        tests:
+          - not_null
+
+  - name: fct_take_ons
+    description: "Domain fact mart containing all 13,721 resolved 1v1 take-ons with linked attackers and defenders"
+    columns:
+      - name: dribble_event_id
+        description: "Primary key: UUID of the dribble event"
+        tests:
+          - unique
+          - not_null
+
+      - name: match_id
+        description: "Foreign key linking duel to dim_matches"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_matches')
+              field: match_id
+
+      - name: team_name
+        description: "Foreign key linking attacking team to dim_teams"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_teams')
+              field: team_name
+
+      - name: attacker_name
+        description: "Foreign key linking attacker to dim_players"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_players')
+              field: player_name
+
+      - name: defender_name
+        description: "Foreign key linking defender to dim_players (resolved via Kimball default member for unmatched)"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_players')
+              field: player_name
+
+      - name: is_successful
+        description: "Boolean outcome indicating whether attacker beat defender"
+        tests:
+          - not_null

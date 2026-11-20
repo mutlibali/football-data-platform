@@ -28,7 +28,23 @@ primary_profiles AS (
         total_events_recorded
     FROM player_aggregates
     WHERE rank_order = 1
+),
+
+default_unknown_member AS (
+    SELECT
+        0::integer AS player_id,
+        'Unknown Defender' AS player_name,
+        'Unassigned' AS primary_team_name,
+        'Unknown' AS primary_position_name,
+        0::integer AS matches_appeared,
+        0::integer AS total_events_recorded
+),
+
+unioned AS (
+    SELECT * FROM primary_profiles
+    UNION ALL
+    SELECT * FROM default_unknown_member
 )
 
-SELECT * FROM primary_profiles
-ORDER BY player_name
+SELECT * FROM unioned
+ORDER BY player_id

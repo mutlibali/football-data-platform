@@ -1,0 +1,85 @@
+version: 2
+
+models:
+  - name: stg_matches
+    description: "Cleaned and conformed match-level staging view for all 380 Premier League 2015/16 fixtures"
+    columns:
+      - name: match_id
+        description: "Primary key: unique integer identifier for each match"
+        tests:
+          - unique
+          - not_null
+
+      - name: match_date
+        description: "Date the fixture was played"
+        tests:
+          - not_null
+
+      - name: home_team_name
+        description: "Name of the home team"
+        tests:
+          - not_null
+
+      - name: away_team_name
+        description: "Name of the away team"
+        tests:
+          - not_null
+
+      - name: home_team_score
+        description: "Goals scored by home team"
+        tests:
+          - not_null
+
+      - name: away_team_score
+        description: "Goals scored by away team"
+        tests:
+          - not_null
+
+      - name: match_result
+        description: "Fixture outcome from home team perspective (home_win, away_win, draw)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['home_win', 'away_win', 'draw']
+
+  - name: stg_events
+    description: "Cleaned and normalized event stream view (~1.3M events) with extracted coordinates and boolean flags"
+    columns:
+      - name: event_id
+        description: "Primary key: unique UUID identifier for each event record"
+        tests:
+          - unique
+          - not_null
+
+      - name: match_id
+        description: "Foreign key referencing the match"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_matches')
+              field: match_id
+
+      - name: period
+        description: "Match period (1: First Half, 2: Second Half)"
+        tests:
+          - not_null
+
+      - name: minute
+        description: "Minute of the match when the event occurred"
+        tests:
+          - not_null
+
+      - name: second
+        description: "Second within the minute"
+        tests:
+          - not_null
+
+      - name: event_type
+        description: "Categorical event action type (Pass, Shot, Dribble, Duel, Pressure, etc.)"
+        tests:
+          - not_null
+
+      - name: is_successful
+        description: "Normalized non-null boolean flag indicating event outcome success"
+        tests:
+          - not_null
