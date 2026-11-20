@@ -188,9 +188,21 @@ A running inventory of all fundamental Computer Science, Data Engineering, and D
 
 ### 28. Declarative Data Quality Contracts (`dbt test`)
 * **Category:** Data Quality / Reliability Engineering
-* **First Introduced:** Phase 2 (dbt Testing)
-* **Definition:** Specifying automated, repeatable data quality rules directly in version-controlled YAML files (`unique`, `not_null`, `relationships`, `accepted_values`). Tests compile to SQL assertions that fail fast if violating rows exist, ensuring corrupted or duplicate records never enter business reporting layers.
-* **Where Used:** Validated 100% uniqueness and nullability constraints across 1.3M+ events and 380 matches.
+* **First Introduced:** Phase 3 (Data Quality & Contracts)
+* **Definition:** Specifying automated, repeatable data quality rules directly in version-controlled YAML files (`unique`, `not_null`, `relationships`, `accepted_values`) and custom domain SQL files. Tests compile to SQL assertions that fail fast if violating rows exist, ensuring corrupted or duplicate records never enter business reporting layers.
+* **Where Used:** Validated 66 data contracts (uniqueness, referential integrity, categorical constraints, and pitch coordinate bounds) across 1,313,773 events, 13,721 take-ons, and 380 matches in 9.07s.
+
+### 29. The Kimball Default Member Pattern (Ghost Records)
+* **Category:** Data Modeling / Dimensional Architecture
+* **First Introduced:** Phase 3 (Data Quality & Contracts)
+* **Definition:** Injecting an explicit default surrogate record (`player_id = 0`, `'Unknown Defender'`, `'Unassigned'`) into a dimension table to resolve facts with unlinked or missing dimension keys. Prevents SQL and BI inner joins from silently dropping fact records while providing users with transparent slicing on unassigned telemetry.
+* **Where Used:** Implemented in `dim_players.sql` to resolve 17 unlinked take-on duels in `fct_take_ons`, preserving 100% referential integrity and 100% of fact records.
+
+### 30. Telemetry Boundary Buffers & Scoped Quality Assertions
+* **Category:** Data Quality / Domain Modeling
+* **First Introduced:** Phase 3 (Data Quality & Contracts)
+* **Definition:** Calibrating automated data quality assertions to match real-world physical and sensor characteristics rather than naive theoretical boundaries. Involves scoping assertions to filter non-spatial records (`WHERE location_x IS NOT NULL`) and incorporating physical buffer tolerances to accommodate valid off-pitch actions (corner kicks, goal-line saves) without triggering false-positive alerts.
+* **Where Used:** `tests/assert_pitch_coordinates_within_bounds.sql` asserting $0.0 \le x \le 125.0$ and $0.0 \le y \le 85.0$ across all 1.3M events.
 
 ---
 
@@ -240,4 +252,17 @@ A running inventory of all fundamental Computer Science, Data Engineering, and D
 > "Dimension tables provide the business context: `dim_teams` contains club attributes and full season standings, `dim_players` holds 554 player profiles with primary positions, and `dim_matches` lists match metadata. Fact tables contain the numerical measurements and event telemetry: `fct_events` records all 1.3M match actions, and `fct_take_ons` captures 1v1 duels. Foreign keys in our fact tables connect directly to the primary keys of our dimensions, forming a classic Kimball Star Schema."
 
 ### Q14: "How do you test data quality in your dbt models?"
-> "We declare data contracts in YAML files using dbt generic tests: `unique` and `not_null` on primary keys (`match_id`, `event_id`, `dribble_event_id`). Behind the scenes, dbt compiles these into SQL queries that count violating rows. A test passes only if zero violating rows are returned. In Phase 2, we tested all 1.3M+ events and verified 100% data integrity in ~7 seconds."
+> "We declare data contracts in YAML files using dbt generic tests: `unique`, `not_null`, `accepted_values`, and `relationships`. Behind the scenes, dbt compiles these into SQL queries that count violating rows. A test passes only if zero violating rows are returned. In Phase 3, we implemented 66 automated tests and verified 100% data integrity across all 1.3M+ events and 380 matches in 9.07 seconds."
+
+---
+
+## Phase 3 Interview Questions & Answers
+
+### Q15: "How do you handle missing or unlinked dimension members in a Star Schema?"
+> "In Kimball dimensional modeling, leaving foreign keys as NULL or unlinked is an anti-pattern because SQL and BI inner joins silently drop those fact rows. In our 1v1 take-ons mart, 17 dribbles had unlinked defenders. I implemented the Kimball Default Member pattern: injecting a surrogate record (`player_id = 0`, `'Unknown Defender'`, `'Unassigned'`) into `dim_players`. This guaranteed 100% referential integrity, prevented silent row drops in Power BI, and provided an explicit bucket for unlinked telemetry."
+
+### Q16: "What is the difference between Generic tests and Singular tests in dbt?"
+> "Generic tests are parameterized assertions declared directly in YAML files (`unique`, `not_null`, `accepted_values`, `relationships`) that dbt automatically generates SQL for. Singular tests are custom, standalone `.sql` files placed in the `tests/` directory to express complex domain-specific logic. A singular test passes if and only if zero violating rows are returned. We used singular tests to validate physical pitch coordinate boundaries ($0 \le x \le 125$), non-negative match scores, and the Premier League 38-match quota."
+
+### Q17: "How do you avoid false-positive test failures when testing spatial or telemetry data?"
+> "By calibrating tests to reflect real-world sensor and domain physics rather than idealized mathematical assumptions. In StatsBomb telemetry, corner kicks, goal-line saves, and goals crossing into the net legitimately occur at $x > 120$ (up to $120.9$ in our dataset). Furthermore, non-spatial events (substitutions, whistles) legitimately carry NULL coordinates. I designed scoped domain tests that filter non-spatial records (`WHERE location_x IS NOT NULL`) and include a physical tolerance buffer (up to $125 \times 85$), ensuring the pipeline catches true data corruption without halting on valid real-world physical events."

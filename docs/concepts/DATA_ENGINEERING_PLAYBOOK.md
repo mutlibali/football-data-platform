@@ -23,6 +23,8 @@ This playbook breaks down essential, high-frequency Data Engineering concepts. F
 12. [Batch Data Ingestion vs. Web Scraping](#12-batch-data-ingestion-vs-web-scraping)
 13. [Low-Level Database Drivers vs. ORM Abstractions](#13-low-level-database-drivers-vs-orm-abstractions)
 14. [Post-Ingestion Validation & Row Count Assertions](#14-post-ingestion-validation--row-count-assertions)
+15. [The Kimball Default Member Pattern (Handling Unresolved Foreign Keys)](#15-the-kimball-default-member-pattern-handling-unresolved-foreign-keys)
+16. [Telemetry Boundary Buffers & Scoped Quality Assertions](#16-telemetry-boundary-buffers--scoped-quality-assertions)
 
 ---
 
@@ -282,16 +284,29 @@ We use **Prefect** to wrap our ingestion and dbt runs into decorated tasks (`@ta
 
 ### The Theory
 **Data Contracts** are agreements on the schema, structure, and quality of data flowing between producers and consumers. Automated quality testing enforces these contracts:
-- **Schema Validation:** Nullability, uniqueness, and data types.
-- **Referential Integrity:** Ensuring foreign keys point to existing primary keys.
-- **Domain Logic Assertions:** Verifying that business values obey real-world physical boundaries.
+- **Schema Validation:** Nullability, uniqueness, and data types across primary and foreign keys.
+- **Referential Integrity:** Ensuring foreign keys point to existing primary keys in dimension tables.
+- **Domain Logic Assertions:** Verifying that business values obey real-world physical and operational rules.
+- **Generic vs. Singular Tests:**
+  - *Generic (Schema) Tests:* Declared directly in YAML files (`unique`, `not_null`, `accepted_values`, `relationships`), compiled into parameterized SQL by dbt.
+  - *Singular (Custom Domain) Tests:* Written as standalone `.sql` files in `tests/`, returning records that violate specific business logic. A test passes if and only if zero violating rows are returned.
 
 ### In Our Football Platform ([DEC-107](file:///c:/Users/Chad1/Desktop/FAL/DECISION_FRAMEWORK.md#L95-L100))
-We define automated tests directly in dbt YAML:
-1. `unique` & `not_null` on `event_id`, `match_id`, and `dribble_event_id`.
-2. `relationships`: Every `fct_events.match_id` must exist in `dim_matches.match_id`.
-3. Pitch domain tests: Asserting that $0 \le location\_x \le 120$ and $0 \le location\_y \le 80$.
-If a single malformed row violates these rules, `dbt test` fails and prevents corrupted data from reaching the Power BI dashboard.
+In Phase 3, we implemented an automated test suite containing **66 tests**:
+1. **Primary Key Contracts:** `unique` & `not_null` on `event_id`, `match_id`, `dribble_event_id`, `player_id`, and `team_id`.
+2. **Referential Integrity (`relationships`):**
+   - `fct_events.match_id` $\rightarrow$ `dim_matches.match_id`
+   - `fct_events.team_name` $\rightarrow$ `dim_teams.team_name`
+   - `fct_take_ons.attacker_name` & `defender_name` $\rightarrow$ `dim_players.player_name`
+   - `fct_take_ons.team_name` $\rightarrow$ `dim_teams.team_name`
+3. **Categorical Guarantees:** `accepted_values` on `match_result` (`home_win`, `away_win`, `draw`).
+4. **Custom Domain Tests:** Pitch boundaries ($0 \le x \le 125, 0 \le y \le 85$), non-negative scores, and league team match counts (all 20 teams played 38 matches).
+
+### Performance & SQL Pushdown
+Because dbt compiles assertions into SQL queries, testing executes via **in-database pushdown**: PostgreSQL evaluated all 66 tests across **1,313,773 events, 13,721 take-ons, and 380 matches in just 9.07 seconds** with a 100% pass rate.
+
+### Interview Talking Point
+> *"In our transformation pipeline, we don't rely on manual spot-checks. We declare explicit data contracts using dbt tests: uniqueness, non-nullability, referential relationships, and custom domain assertions like spatial pitch boundaries. dbt pushes down all 66 tests as SQL queries directly to PostgreSQL, validating 1.3 million events in under 10 seconds as a blocking quality gate before Power BI ever reads the data."*
 
 ---
 
@@ -488,3 +503,131 @@ def validate_ingestion_counts(conn):
 
 ### Interview Talking Point
 > *"After ingestion completes, my pipeline runs automated row count assertions — verifying exactly 380 matches and approximately 1M+ events. This catches silent data loss from empty API responses or dropped connections before any downstream processing begins. It's the Bronze Layer's quality gate before dbt tests take over in later phases."*
+
+---
+
+## 15. The Kimball Default Member Pattern (Handling Unresolved Foreign Keys)
+
+### The Theory
+In Ralph Kimball's *The Data Warehouse Toolkit*, a fundamental rule of dimensional modeling is that **fact table foreign keys must never be NULL or point to nonexistent dimension rows**.
+
+```
+Problem (Without Default Member):
+┌────────────────────────┐         ┌────────────────────────┐
+│      fct_take_ons      │         │      dim_players       │
+├────────────────────────┤         ├────────────────────────┤
+│ dribble_1  Mahrez, ... │ ──JOIN──│ Mahrez  (Profile)      │ ✅ Matches
+│ dribble_2  Unknown, ...│ ──JOIN──│ ???                    │ ❌ DROPPED BY INNER JOIN!
+└────────────────────────┘         └────────────────────────┘
+Result: 17 real dribble events silently vanish from Power BI charts!
+
+Solution (Kimball Ghost Record Pattern):
+┌────────────────────────┐         ┌────────────────────────┐
+│      fct_take_ons      │         │      dim_players       │
+├────────────────────────┤         ├────────────────────────┤
+│ dribble_1  Mahrez, ... │ ──JOIN──│ 12  Mahrez   Leicester │ ✅ Matches
+│ dribble_2  Unknown, ...│ ──JOIN──│ 0   Unknown  Unassigned│ ✅ Matches (Ghost Row)
+└────────────────────────┘         └────────────────────────┘
+Result: 100% of facts preserved. Analysts can explicitly filter or inspect unassigned records.
+```
+
+If an upstream event stream has unlinked entities, leaving the foreign key as `NULL` or unresolved creates severe risks:
+1. Standard SQL `INNER JOIN` operations and BI tool default relationships **silently drop fact rows**, producing incorrect business aggregates.
+2. An outer join (`LEFT JOIN`) introduces `NULL` dimensions, which break drill-downs and slicers in dashboard tools like Power BI.
+
+The industry-standard solution is the **Default Member Pattern** (also known as the "Ghost Record" or "Unknown Row"):
+* Injecting a standardized dummy record into the dimension table (typically `ID: 0` or `-1`, named `'Unknown'`, `'Unassigned'`, or `'Not Applicable'`).
+* Mapping any unresolved fact foreign key to this default surrogate member.
+
+### In Our Football Platform
+In our 1v1 take-ons fact table (`fct_take_ons`), StatsBomb event graph linkage resolved 13,704 duels to specific defending players. However, **17 take-on records** had unlinked defensive events, resulting in `defender_name = 'Unknown Defender'`.
+
+Rather than ignoring this or filtering tests, we implemented the Kimball Default Member pattern directly in [`dim_players.sql`](file:///c:/Users/Chad1/Desktop/FAL/football_dbt/models/marts/dim_players.sql):
+```sql
+default_unknown_member AS (
+    SELECT
+        0::integer AS player_id,
+        'Unknown Defender' AS player_name,
+        'Unassigned' AS primary_team_name,
+        'Unknown' AS primary_position_name,
+        0::integer AS matches_appeared,
+        0::integer AS total_events_recorded
+),
+
+unioned AS (
+    SELECT * FROM primary_profiles
+    UNION ALL
+    SELECT * FROM default_unknown_member
+)
+```
+
+### The "Why"
+- **100% Referential Integrity:** dbt's `relationships` test passes with 0 violations across all 13,721 records.
+- **No Lost Facts:** Power BI joins preserve all 13,721 take-ons without silent row drops.
+- **Auditability:** Tactical analysts can explicitly click "Unknown Defender" in Power BI slicers to audit unlinked duels rather than wondering why totals disagree.
+
+### Interview Talking Point
+> *"When modeling our 1v1 take-ons mart, 17 dribbles had unlinked defenders in the raw event graph. Rather than allowing NULLs or masking it with test filters, I implemented Ralph Kimball's Default Member pattern: creating a surrogate player record (ID 0, 'Unknown Defender') in dim_players. This guaranteed 100% referential integrity, prevented silent row dropping during Power BI inner joins, and gave business users an explicit bucket for unlinked telemetry."*
+
+---
+
+## 16. Telemetry Boundary Buffers & Scoped Quality Assertions
+
+### The Theory
+A frequent anti-pattern in data testing is enforcing **idealized theoretical assumptions** that fail to reflect real-world physical systems:
+- An engineer assumes football pitch coordinates are strictly between $0$ and $120$ along the X-axis and $0$ and $80$ along the Y-axis.
+- In reality, physical tracking data (GPS sensors, optical camera tracking, StatsBomb telemetry) captures events slightly outside the chalk lines:
+  - Corner kicks taken from the corner quadrant arc.
+  - Shots crossing the goal line into the back of the net ($x > 120.0$).
+  - Clearances or saves made on or behind the line.
+- Furthermore, many event types in an event stream are **non-spatial**: tactical substitutions, formation changes, half kicks, and referee bookings do not possess pitch coordinates and legitimately carry `NULL` coordinates.
+
+If quality tests are naive, they trigger **false-positive alerts**, causing alert fatigue and unnecessarily halting CI/CD deployment pipelines.
+
+```
+Theoretical Boundary ($120 \times 80$):
+┌────────────────────────────────────────────────────────┐
+│                                                        │
+│                    Playing Field                       │
+│                   (0,0) to (120,80)                    │
+│                                                        │
+└────────────────────────────────────────────────────────┘ ──> Fails on corner/goal-line telemetry!
+
+Buffer-Aware Domain Boundary ($125 \times 85$):
+┌──────────────────────────────────────────────────────────────┐
+│  Touchline & Goal Buffer Zone (up to 125 x 85)               │
+│  ┌────────────────────────────────────────────────────────┐  │
+│  │                                                        │  │
+│  │                    Playing Field                       │  │
+│  │                                                        │  │
+│  └────────────────────────────────────────────────────────┘  │
+│  Corner arcs (0.1, 80.0) | Goal nets (120.9, 0.7)            │
+└──────────────────────────────────────────────────────────────┘ ──> Passes valid physical reality!
+```
+
+### In Our Football Platform
+Our initial telemetry profiling revealed:
+- `location_x`: Minimum `0.1`, Maximum `120.9` (3 legitimate goal-line/net events).
+- `8,077` non-spatial events with `NULL` coordinates.
+
+We implemented a calibrated singular domain test in [`assert_pitch_coordinates_within_bounds.sql`](file:///c:/Users/Chad1/Desktop/FAL/football_dbt/tests/assert_pitch_coordinates_within_bounds.sql):
+```sql
+SELECT
+    event_id,
+    location_x,
+    location_y
+FROM {{ ref('fct_events') }}
+WHERE location_x IS NOT NULL
+  AND location_y IS NOT NULL
+  AND (
+      location_x < 0.0 OR location_x > 125.0
+      OR location_y < 0.0 OR location_y > 85.0
+  )
+```
+
+### The "Why"
+1. **Scoped Testing (`WHERE location_x IS NOT NULL`):** Ensures non-spatial events (substitutions, formation shifts) are not falsely flagged as corrupted records.
+2. **Physical Buffer Tolerance:** Adding a 5-unit margin ($125 \times 85$) accommodates sensor margin-of-error and off-pitch goal/corner telemetry while still catching genuine corruption (e.g., negative coordinates or coordinates in the hundreds).
+
+### Interview Talking Point
+> *"When designing data quality assertions for spatial telemetry, you must distinguish theoretical limits from physical reality. In StatsBomb data, corner kicks and goal-line actions register slightly beyond the 120-yard line (up to 120.9), and 8,000+ tactical events legitimately have NULL coordinates. I designed scoped domain tests that filter non-spatial records and include a physical tolerance buffer (0–125), preventing false-positive pipeline failures while strictly catching corrupted outliers."*
