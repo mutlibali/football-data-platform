@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: raw_football
+    schema: public
+    description: "Raw StatsBomb Premier League 2015/16 data loaded via ingest.py into PostgreSQL"
+    tables:
+      - name: matches
+        description: "Raw metadata for all 380 Premier League matches"
+        columns:
+          - name: match_id
+            description: "Unique integer identifier for each match"
+            tests:
+              - unique
+              - not_null
+
+      - name: events
+        description: "Raw event-level telemetry (~1M+ records) with hybrid relational and JSONB storage"
+        columns:
+          - name: id
+            description: "Unique UUID for each event record"
+            tests:
+              - unique
+              - not_null

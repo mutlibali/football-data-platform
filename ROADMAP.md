@@ -84,7 +84,7 @@ flowchart LR
 ## Phase 2: Dimensional Modeling with dbt (Silver & Gold Layers)
 **Objective:** Transition raw relational tables into a structured dimensional model (Star Schema) using dbt (data build tool).
 
-- [ ] **Step 2.1: Install and Initialize dbt**
+- [x] **Step 2.1: Install and Initialize dbt**
   - Install dbt Postgres adapter:
     ```bash
     .\.venv\Scripts\pip install dbt-postgres
@@ -92,22 +92,25 @@ flowchart LR
   - Initialize project: `dbt init football_dbt`
   - Configure `profiles.yml` with PostgreSQL connection parameters (`host: localhost`, `port: 5432`, `user: postgres`, `dbname: football_db`).
   - Test connection: `dbt debug`
-- [ ] **Step 2.2: Build Staging Models (Silver Layer)**
+  - Status: **PASSED (dbt 1.13.0 / postgres adapter 1.11.0 connected to football_db)**
+- [x] **Step 2.2: Build Staging Models (Silver Layer)**
   - Create `models/staging/stg_matches.sql`: Clean column names, cast date formats.
   - Create `models/staging/stg_events.sql`:
     - Clean coordinate extractions (`location_x`, `location_y`).
     - Apply explicit boolean normalization ([DEC-006](file:///c:/Users/Chad1/Desktop/FAL/DECISION_LOG.md#L125-L146)).
     - Materialize as view or incremental table.
-- [ ] **Step 2.3: Build Core Marts (Gold Layer / Star Schema)**
+  - Status: **PASSED (`stg_matches` and `stg_events` views compiled and tested in PostgreSQL)**
+- [x] **Step 2.3: Build Core Marts (Gold Layer / Star Schema)**
   - Dimension Tables:
-    - `dim_teams.sql`: Unique list of clubs with match appearance counts.
-    - `dim_players.sql`: Distinct player profiles, teams, and primary positions.
-    - `dim_matches.sql`: Match metadata, home/away scores, and match results.
+    - `dim_teams.sql`: Unique list of clubs with match appearance counts and full league table standings.
+    - `dim_players.sql`: Distinct player profiles, teams, and primary positions (554 players).
+    - `dim_matches.sql`: Match metadata, home/away scores, and match results (380 matches).
   - Fact Tables:
-    - `fct_events.sql`: Unified, conformed event fact table.
-    - `fct_take_ons.sql`: Port [resolve_take_ons.py](file:///c:/Users/Chad1/Desktop/FAL/resolve_take_ons.py) logic into dbt SQL: traverse `related_events` JSON array, join `Dribble` to `Dribbled Past` / `Duel`, and assign explicit attacker and defender IDs.
-- [ ] **Step 2.4: Execute dbt Compilation**
+    - `fct_events.sql`: Unified, conformed event fact table (1,313,773 events).
+    - `fct_take_ons.sql`: Port [resolve_take_ons.py](file:///c:/Users/Chad1/Desktop/FAL/resolve_take_ons.py) logic into dbt SQL: traverse `related_events` JSON array, join `Dribble` to `Dribbled Past` / `Duel`, and assign explicit attacker and defender IDs (13,721 1v1 take-ons resolved).
+- [x] **Step 2.4: Execute dbt Compilation**
   - Run `dbt run` and verify all models build successfully in PostgreSQL.
+  - Status: **PASSED (All 7 models - 2 staging views + 5 physical Gold mart tables compiled in PostgreSQL in 12.45s)**
 - [ ] **Step 2.5: Stage & Commit Phase 2**
   - `git commit -m "feat(dbt): create dimensional star schema and 1v1 take-ons mart"`
 
