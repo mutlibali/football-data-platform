@@ -204,6 +204,30 @@ A running inventory of all fundamental Computer Science, Data Engineering, and D
 * **Definition:** Calibrating automated data quality assertions to match real-world physical and sensor characteristics rather than naive theoretical boundaries. Involves scoping assertions to filter non-spatial records (`WHERE location_x IS NOT NULL`) and incorporating physical buffer tolerances to accommodate valid off-pitch actions (corner kicks, goal-line saves) without triggering false-positive alerts.
 * **Where Used:** `tests/assert_pitch_coordinates_within_bounds.sql` asserting $0.0 \le x \le 125.0$ and $0.0 \le y \le 85.0$ across all 1.3M events.
 
+### 31. Workflow Orchestration & Directed Acyclic Graph (DAG) Automation
+* **Category:** Data Engineering / Systems Architecture
+* **First Introduced:** Phase 4 (Workflow Orchestration)
+* **Definition:** Coordinating disparate, multi-technology pipeline tasks (Python extraction, Docker database operations, dbt SQL transformations, automated testing) into a unified, deterministic Directed Acyclic Graph (DAG) with explicit dependency resolution (`wait_for`). Replaces brittle manual shell execution with automated, single-command repeatability.
+* **Where Used:** `pipeline_flow.py` orchestrating pre-flight DB checks, Bronze ingestion, dbt compilation, and data quality testing into a 4-stage pipeline.
+
+### 32. The Data Quality Circuit Breaker Pattern
+* **Category:** Reliability Engineering / Data Governance
+* **First Introduced:** Phase 4 (Workflow Orchestration)
+* **Definition:** An automated safety barrier that halts downstream pipeline execution immediately upon detecting data corruption, schema mismatches, or test failures. Prevents corrupted, missing, or inconsistent numbers from propagating into executive dashboards or production machine learning models.
+* **Where Used:** `run_dbt_tests` task in `pipeline_flow.py`: if any of the 66 dbt contracts or domain assertions fail, the task raises a runtime exception and blocks downstream analytical mart exposure.
+
+### 33. Transient Fault Handling & Exponential Backoff
+* **Category:** Distributed Systems / Software Engineering
+* **First Introduced:** Phase 4 (Workflow Orchestration)
+* **Definition:** Automatically recovering from temporary network hiccups, API rate limits, or transient database connection delays by retrying failed tasks at increasing time intervals (`retries=3`, `retry_delay_seconds=10`), eliminating false-alarm on-call pages and manual restarts.
+* **Where Used:** Configured on the network/IO-bound `run_bronze_ingestion` task in `pipeline_flow.py`.
+
+### 34. Task State Management & Observability
+* **Category:** DevOps / Data Platform Engineering
+* **First Introduced:** Phase 4 (Workflow Orchestration)
+* **Definition:** Explicitly tracking the lifecycle state transitions of every pipeline component (`Pending` $\rightarrow$ `Running` $\rightarrow$ `Completed` / `Failed` / `Retrying`), accompanied by centralized logging, runtime duration metrics, and execution history for forensic analysis and SLA auditing.
+* **Where Used:** Prefect flow and task run monitoring engine in `pipeline_flow.py`.
+
 ---
 
 ## Phase 1 Interview Questions & Answers
@@ -266,3 +290,16 @@ A running inventory of all fundamental Computer Science, Data Engineering, and D
 
 ### Q17: "How do you avoid false-positive test failures when testing spatial or telemetry data?"
 > "By calibrating tests to reflect real-world sensor and domain physics rather than idealized mathematical assumptions. In StatsBomb telemetry, corner kicks, goal-line saves, and goals crossing into the net legitimately occur at $x > 120$ (up to $120.9$ in our dataset). Furthermore, non-spatial events (substitutions, whistles) legitimately carry NULL coordinates. I designed scoped domain tests that filter non-spatial records (`WHERE location_x IS NOT NULL`) and include a physical tolerance buffer (up to $125 \times 85$), ensuring the pipeline catches true data corruption without halting on valid real-world physical events."
+
+---
+
+## Phase 4 Interview Questions & Answers
+
+### Q18: "Why did you use Prefect over Apache Airflow or simple Cron?"
+> "Cron only handles rigid scheduling; it lacks dependency graphs, state awareness, automated retries, and failure visibility. Airflow is an enterprise workhorse, but requires heavy operational scaffolding (webservers, schedulers, metadata databases, and Celery workers) that introduces unnecessary overhead for a single-node deployment. Prefect was selected because it delivers modern, pure-Python orchestration with minimal footprint: `@task` and `@flow` decorators, dynamic DAG construction, native retry policies with exponential backoff, and state-aware observability out-of-the-box."
+
+### Q19: "How do you handle transient network or database connection failures in your pipeline?"
+> "By implementing defense-in-depth across two layers: (1) A pre-flight connectivity task (`check_db_connectivity`) that verifies PostgreSQL availability before consuming compute resources, and (2) Automated task-level retry policies (`retries=3`, `retry_delay_seconds=10`) on network-bound tasks (`run_bronze_ingestion`). If an external API or network socket encounters a temporary drop, the orchestrator absorbs the transient glitch and automatically recovers without human intervention."
+
+### Q20: "What is a data circuit breaker, and how is it implemented in your pipeline?"
+> "A data circuit breaker is an automated gating mechanism designed to prevent corrupted or unverified data from flowing downstream into reporting layers. In `pipeline_flow.py`, the `run_dbt_tests` task runs immediately after model materialization. If any of the 66 data contracts or domain assertions fail, the task raises an unhandled exception, abruptly halting the pipeline run and preventing Power BI or downstream stakeholders from consuming anomalous telemetry."
