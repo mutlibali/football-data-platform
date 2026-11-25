@@ -196,11 +196,11 @@ flowchart LR
     - Instructions to run locally with Docker and Prefect.
     - Data quality test coverage (78/78 checks passed).
     - Power BI dashboard walkthrough and screenshots.
-- [ ] **Step 6.3: Final Commit & Push to GitHub**
+- [x] **Step 6.3: Final Commit & Push to GitHub**
   - `git add .`
   - `git commit -m "docs: finalize production README, dbt lineage, and architecture overview"`
   - `git push origin main`
-- [ ] **Step 6.4: Add GitHub Tags and Topics**
+- [x] **Step 6.4: Add GitHub Tags and Topics**
   - Tag release: `git tag -a v1.0.0 -m "Production release v1.0.0"`
   - `git push origin --tags`
   - Add repository topics: `data-engineering`, `dbt`, `prefect`, `postgresql`, `etl`, `powerbi`, `sports-analytics`.
