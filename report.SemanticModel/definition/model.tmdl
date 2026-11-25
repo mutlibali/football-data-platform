@@ -1,0 +1,27 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["public dim_matches","public dim_players","public dim_teams","public fct_events","public fct_take_ons","public fct_team_matches","public dim_date"]
+
+annotation PBI_ProTooling = ["MCP-PBIModeling","DevMode"]
+
+ref table 'public dim_matches'
+ref table 'public dim_players'
+ref table 'public dim_teams'
+ref table 'public fct_events'
+ref table 'public fct_take_ons'
+ref table _Measures
+ref table 'public fct_team_matches'
+ref table 'public dim_date'
+ref table Selector
+
+ref cultureInfo en-US
+

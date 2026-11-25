@@ -6,6 +6,9 @@ renamed AS (
     SELECT
         match_id,
         match_date::date AS match_date,
+        match_week::integer AS match_week,
+        TRIM(stadium_name) AS stadium_name,
+        TRIM(referee_name) AS referee_name,
         TRIM(home_team) AS home_team_name,
         TRIM(away_team) AS away_team_name,
         home_score::integer AS home_team_score,

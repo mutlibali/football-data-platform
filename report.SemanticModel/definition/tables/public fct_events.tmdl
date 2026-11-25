@@ -1,0 +1,214 @@
+table 'public fct_events'
+	lineageTag: 7b355835-fc1d-4ae6-a67b-f41bf373a628
+
+	column event_id
+		dataType: string
+		lineageTag: ea80dcfb-21d4-4a69-8bc3-3ff1800f7236
+		summarizeBy: none
+		sourceColumn: event_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column match_id
+		dataType: int64
+		formatString: 0
+		lineageTag: a7ea6d35-f09b-46a2-9a3c-b179b0eb2097
+		summarizeBy: none
+		sourceColumn: match_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column event_index
+		dataType: int64
+		formatString: 0
+		lineageTag: 2d13aa25-1e4b-4836-8c4d-6161c5eec3ad
+		summarizeBy: sum
+		sourceColumn: event_index
+
+		annotation SummarizationSetBy = Automatic
+
+	column period
+		dataType: int64
+		formatString: 0
+		lineageTag: 48332da2-1b15-46b0-9d54-8c8cf713abf0
+		summarizeBy: sum
+		sourceColumn: period
+
+		annotation SummarizationSetBy = Automatic
+
+	column timestamp
+		dataType: string
+		lineageTag: eaa610d3-35f9-4670-be4c-006cf039e14a
+		summarizeBy: none
+		sourceColumn: timestamp
+
+		annotation SummarizationSetBy = Automatic
+
+	column minute
+		dataType: int64
+		formatString: 0
+		lineageTag: e6913c3b-5589-4e78-9585-6113b246a48f
+		summarizeBy: sum
+		sourceColumn: minute
+
+		annotation SummarizationSetBy = Automatic
+
+	column second
+		dataType: int64
+		formatString: 0
+		lineageTag: d85a213e-d90c-40ad-ad44-bca5ad07cf64
+		summarizeBy: sum
+		sourceColumn: second
+
+		annotation SummarizationSetBy = Automatic
+
+	column event_type
+		dataType: string
+		lineageTag: e7181048-8df0-4a8e-a249-14a511ff31f2
+		summarizeBy: none
+		sourceColumn: event_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column team_name
+		dataType: string
+		lineageTag: 71ce4116-c956-4bfa-af1f-13fb250325ad
+		summarizeBy: none
+		sourceColumn: team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column player_name
+		dataType: string
+		lineageTag: e1ee8242-fe81-42cb-b166-419b4b9fb777
+		summarizeBy: none
+		sourceColumn: player_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column position_name
+		dataType: string
+		lineageTag: b354a32a-ec1a-4dbe-a4fa-152e93d142d7
+		summarizeBy: none
+		sourceColumn: position_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_x
+		dataType: double
+		lineageTag: a73fca9f-cf92-498c-85ce-2856f6ba3a0c
+		summarizeBy: sum
+		sourceColumn: location_x
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column location_y
+		dataType: double
+		lineageTag: 5b6a71dc-5494-4d1e-812e-13c58e578c74
+		summarizeBy: sum
+		sourceColumn: location_y
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column is_successful
+		dataType: boolean
+		lineageTag: 18b7ae29-c81b-4176-aa44-245e317c8cf4
+		summarizeBy: none
+		sourceColumn: is_successful
+
+		annotation SummarizationSetBy = Automatic
+
+	column possession_team_name
+		dataType: string
+		lineageTag: 36cebc87-9b2f-48e0-bbd4-53049195b11a
+		summarizeBy: none
+		sourceColumn: possession_team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column play_pattern_name
+		dataType: string
+		lineageTag: 2c5ad112-aa11-4f10-9112-a7d519d52ca5
+		summarizeBy: none
+		sourceColumn: play_pattern_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column shot_xg
+		dataType: double
+		lineageTag: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+		summarizeBy: sum
+		sourceColumn: shot_xg
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column shot_outcome
+		dataType: string
+		lineageTag: b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e
+		summarizeBy: none
+		sourceColumn: shot_outcome
+
+		annotation SummarizationSetBy = Automatic
+
+	column card_type
+		dataType: string
+		lineageTag: c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f
+		summarizeBy: none
+		sourceColumn: card_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_assist
+		dataType: boolean
+		lineageTag: d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a
+		summarizeBy: none
+		sourceColumn: is_assist
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Minute Band' =
+			SWITCH(
+				TRUE(),
+				'public fct_events'[minute] <= 15, "0-15",
+				'public fct_events'[minute] <= 30, "16-30",
+				'public fct_events'[minute] <= 45, "31-45",
+				'public fct_events'[minute] <= 60, "46-60",
+				'public fct_events'[minute] <= 75, "61-75",
+				"76-90+"
+			)
+		dataType: string
+		lineageTag: c1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6e
+		summarizeBy: none
+		sortByColumn: 'Minute Band Order'
+
+	column 'Minute Band Order' =
+			SWITCH(
+				TRUE(),
+				'public fct_events'[minute] <= 15, 1,
+				'public fct_events'[minute] <= 30, 2,
+				'public fct_events'[minute] <= 45, 3,
+				'public fct_events'[minute] <= 60, 4,
+				'public fct_events'[minute] <= 75, 5,
+				6
+			)
+		dataType: int64
+		lineageTag: d1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6e
+		summarizeBy: none
+
+	partition 'public fct_events' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "football_db"),
+				    public_fct_events = Source{[Schema="public",Item="fct_events"]}[Data]
+				in
+				    public_fct_events
+
+	annotation PBI_ResultType = Table
+

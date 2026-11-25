@@ -1,0 +1,139 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 504,
+            "y": 0
+          },
+          "nodeIndex": "public dim_matches",
+          "nodeLineageTag": "57170a93-3488-445b-90ba-f4effa234d3f",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 891,
+            "y": 323
+          },
+          "nodeIndex": "public dim_players",
+          "nodeLineageTag": "5a044a73-c642-439b-b581-9ee1f0e8c718",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 0,
+            "y": 282
+          },
+          "nodeIndex": "public dim_teams",
+          "nodeLineageTag": "c9ed668c-8b28-4c5b-9c15-c038887f6f4c",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 487,
+            "y": 313
+          },
+          "nodeIndex": "public fct_events",
+          "nodeLineageTag": "509f1d89-1d72-4224-9d19-4d294d2e19b8",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 456,
+            "y": 851
+          },
+          "nodeIndex": "public fct_take_ons",
+          "nodeLineageTag": "e691269a-a0ad-40ba-9957-0bd85592c9c2",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 5
+        },
+        {
+          "location": {
+            "x": 200,
+            "y": 600
+          },
+          "nodeIndex": "public fct_team_matches",
+          "nodeLineageTag": "f1a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 6
+        },
+        {
+          "location": {
+            "x": 800,
+            "y": 0
+          },
+          "nodeIndex": "public dim_date",
+          "nodeLineageTag": "d0a1b2c3-d4e5-6f7a-8b9c-0d1e2f3a4b5c",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 7
+        },
+        {
+          "location": {
+            "x": 1175,
+            "y": 425.5
+          },
+          "nodeIndex": "_Measures",
+          "nodeLineageTag": "0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1459,
+            "y": 511.5
+          },
+          "nodeIndex": "Selector",
+          "nodeLineageTag": "e8f1a2b3-c4d5-6e7f-8a9b-0c1d2e3f4a5b",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 34,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

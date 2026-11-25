@@ -1,0 +1,310 @@
+table _Measures
+	lineageTag: 0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d
+
+	measure Points = SUM('public fct_team_matches'[points])
+		formatString: 0
+		lineageTag: e1a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Matches Played' = COUNTROWS('public fct_team_matches')
+		formatString: 0
+		lineageTag: e2a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Points per Match' = DIVIDE([Points], [Matches Played])
+		formatString: 0.00
+		lineageTag: e3a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Goals For' = SUM('public fct_team_matches'[goals_for])
+		formatString: 0
+		lineageTag: e4a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Goals Against' = SUM('public fct_team_matches'[goals_against])
+		formatString: 0
+		lineageTag: e5a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Goal Difference' = [Goals For] - [Goals Against]
+		formatString: +#0;-#0;0
+		lineageTag: e6a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure Wins = CALCULATE(COUNTROWS('public fct_team_matches'), 'public fct_team_matches'[result] = "W")
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000001
+
+	measure Draws = CALCULATE(COUNTROWS('public fct_team_matches'), 'public fct_team_matches'[result] = "D")
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000002
+
+	measure Losses = CALCULATE(COUNTROWS('public fct_team_matches'), 'public fct_team_matches'[result] = "L")
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000003
+
+	measure 'Win %' = DIVIDE([Wins], [Matches Played], 0)
+		formatString: 0.0%
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000004
+
+	measure 'Cumulative Points' =
+			CALCULATE(
+				[Points],
+				FILTER(
+					ALL('public fct_team_matches'[match_week]),
+					'public fct_team_matches'[match_week] <= MAX('public fct_team_matches'[match_week])
+				)
+			)
+		formatString: 0
+		lineageTag: e7a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Form Last 5' =
+			VAR CurrentWeek = MAX('public fct_team_matches'[match_week])
+			RETURN
+				CALCULATE(
+					[Points],
+					FILTER(
+						ALL('public fct_team_matches'[match_week]),
+						'public fct_team_matches'[match_week] <= CurrentWeek &&
+						'public fct_team_matches'[match_week] >= CurrentWeek - 4
+					)
+				)
+			+ 0
+		formatString: 0
+		lineageTag: e8a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Clean Sheets' = CALCULATE(COUNTROWS('public fct_team_matches'), 'public fct_team_matches'[goals_against] = 0)
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000005
+
+	measure 'Home Points' = CALCULATE([Points], 'public fct_team_matches'[venue] = "Home")
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000006
+
+	measure 'Away Points' = CALCULATE([Points], 'public fct_team_matches'[venue] = "Away")
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000007
+
+	measure 'Total Matches' = DISTINCTCOUNT('public dim_matches'[match_id])
+		formatString: 0
+		lineageTag: e9a2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Champion Points' = CALCULATE([Points], 'public dim_teams'[team_name] = "Leicester City")
+		formatString: 0
+		lineageTag: eaa2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'Leicester Goals' = CALCULATE([Goals For], 'public dim_teams'[team_name] = "Leicester City")
+		formatString: 0
+		lineageTag: eba2b3c4-d5e6-7a8b-9c0d-1e2f3a4b5c6d
+
+	measure 'League Goals' = SUM('public dim_matches'[total_goals])
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000008
+
+	measure 'Total Shots' = CALCULATE(COUNTROWS('public fct_events'), 'public fct_events'[event_type] = "Shot")
+		formatString: #,0
+		lineageTag: ec1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Shots on Target' =
+			CALCULATE(
+				COUNTROWS('public fct_events'),
+				'public fct_events'[event_type] = "Shot",
+				'public fct_events'[shot_outcome] IN { "Goal", "Saved", "Saved to Post", "Saved Off Target" }
+			)
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000009
+
+	measure 'Total Goals' =
+			CALCULATE(
+				COUNTROWS('public fct_events'),
+				'public fct_events'[event_type] = "Shot" && 'public fct_events'[shot_outcome] = "Goal"
+			)
+		formatString: 0
+		lineageTag: ed1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure Goals = [Total Goals]
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000010
+
+	measure 'Shot Conversion Rate %' = DIVIDE([Total Goals], [Total Shots], 0)
+		formatString: 0.0%
+		lineageTag: ee1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Conversion %' = [Shot Conversion Rate %]
+		formatString: 0.0%
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000011
+
+	measure 'xG Total' = CALCULATE(SUM('public fct_events'[shot_xg]), 'public fct_events'[event_type] = "Shot")
+		formatString: 0.00
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000012
+
+	measure 'Goals minus xG' = [Total Goals] - [xG Total]
+		formatString: +0.00;-0.00;0.00
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000013
+
+	measure 'Counter Goals' =
+			CALCULATE(
+				COUNTROWS('public fct_events'),
+				'public fct_events'[event_type] = "Shot",
+				'public fct_events'[shot_outcome] = "Goal",
+				'public fct_events'[play_pattern_name] = "From Counter"
+			)
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000014
+
+	measure 'Counter Goal Share' = DIVIDE([Counter Goals], [Total Goals], 0)
+		formatString: 0.0%
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000015
+
+	measure 'Shots per Match' = DIVIDE([Total Shots], [Total Matches], 0)
+		formatString: 0.0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000016
+
+	measure 'Total Passes' = CALCULATE(COUNTROWS('public fct_events'), 'public fct_events'[event_type] = "Pass")
+		formatString: #,0
+		lineageTag: ef1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Pass Completion Rate %' =
+			DIVIDE(
+				CALCULATE(
+					COUNTROWS('public fct_events'),
+					'public fct_events'[event_type] = "Pass" && 'public fct_events'[is_successful] = TRUE()
+				),
+				[Total Passes],
+				0
+			)
+		formatString: 0.0%
+		lineageTag: f01a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Goals Conceded' = [Goals Against]
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000017
+
+	measure Pressures = CALCULATE(COUNTROWS('public fct_events'), 'public fct_events'[event_type] = "Pressure")
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000018
+
+	measure 'Pressures in Final Third' =
+			CALCULATE(
+				COUNTROWS('public fct_events'),
+				'public fct_events'[event_type] = "Pressure",
+				'public fct_events'[location_x] > 80
+			)
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000019
+
+	measure 'Avg Defensive Action X' =
+			CALCULATE(
+				AVERAGE('public fct_events'[location_x]),
+				'public fct_events'[event_type] IN { "Pressure", "Duel", "Interception", "Foul Committed", "Block", "Clearance" }
+			)
+		formatString: 0.0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000020
+
+	measure 'Tackles Won' = CALCULATE(COUNTROWS('public fct_take_ons'), 'public fct_take_ons'[is_successful] = FALSE())
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000021
+
+	measure Interceptions = CALCULATE(COUNTROWS('public fct_events'), 'public fct_events'[event_type] = "Interception")
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000022
+
+	measure 'Total Duels' = COUNTROWS('public fct_take_ons')
+		formatString: #,0
+		lineageTag: f11a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Duels Won by Attacker' = CALCULATE(COUNTROWS('public fct_take_ons'), 'public fct_take_ons'[is_successful] = TRUE())
+		formatString: #,0
+		lineageTag: f21a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Duels Won by Defender' = CALCULATE(COUNTROWS('public fct_take_ons'), 'public fct_take_ons'[is_successful] = FALSE())
+		formatString: #,0
+		lineageTag: f31a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Attacker Take-On Win %' = DIVIDE([Duels Won by Attacker], [Total Duels], 0)
+		formatString: 0.0%
+		lineageTag: f41a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Defender Duel Win %' = DIVIDE([Duels Won by Defender], [Total Duels], 0)
+		formatString: 0.0%
+		lineageTag: f51a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
+
+	measure 'Take-On Attempts' = [Total Duels]
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000023
+
+	measure 'Take-On Success %' = [Attacker Take-On Win %]
+		formatString: 0.0%
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000024
+
+	measure 'Dribbled Past' = CALCULATE(COUNTROWS('public fct_events'), 'public fct_events'[event_type] = "Dribbled Past")
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000025
+
+	measure 'Player Matches Played' = DISTINCTCOUNT('public fct_events'[match_id])
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000026
+
+	measure 'Player Events' = COUNTROWS('public fct_events')
+		formatString: #,0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000027
+
+	measure 'Player Goals' =
+			CALCULATE(
+				COUNTROWS('public fct_events'),
+				'public fct_events'[event_type] = "Shot" && 'public fct_events'[shot_outcome] = "Goal"
+			)
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000028
+
+	measure 'Player Assists' = CALCULATE(COUNTROWS('public fct_events'), 'public fct_events'[is_assist] = TRUE())
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000029
+
+	measure 'Goals Plus Assists' = [Player Goals] + [Player Assists]
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000030
+
+	measure 'Player Tackles' =
+			CALCULATE(
+				COUNTROWS('public fct_take_ons'),
+				'public fct_take_ons'[is_successful] = FALSE()
+			)
+		formatString: 0
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000031
+
+	measure 'Selected Team Title' =
+			VAR CurrentTeam = SELECTEDVALUE('public dim_teams'[team_name], "All Teams")
+			RETURN CurrentTeam & ": Season in Focus"
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000032
+
+	measure 'Selected Player Title' =
+			VAR CurrentPlayer = SELECTEDVALUE('public dim_players'[player_name], "Select a player")
+			RETURN CurrentPlayer & " Profile"
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000033
+
+	measure 'Attack Dynamic Title' = "Leicester scored " & FORMAT([Counter Goals], "0") & " counter goals (" & FORMAT([Counter Goal Share], "0.0%") & " of total) in 2015/16"
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000034
+
+	measure 'Attack Metric Value' =
+			VAR Sel = SELECTEDVALUE('Selector'[Metric], "Shots")
+			RETURN
+				SWITCH(
+					Sel,
+					"Goals", [Total Goals],
+					"xG", [xG Total],
+					[Total Shots]
+				)
+		lineageTag: f1b2c3d4-e5f6-7a8b-9c0d-000000000035
+
+	column Value
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition _Measures = calculated
+		mode: import
+		source = { 0 }
+
+	annotation PBI_ResultType = Table
+

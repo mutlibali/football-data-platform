@@ -21,6 +21,10 @@ renamed AS (
         ROUND(location_y::numeric, 2)::float AS location_y,
         is_outcome_success,
         COALESCE(is_outcome_success, FALSE) AS is_successful,
+        ROUND((raw_json->'shot'->>'statsbomb_xg')::numeric, 4)::float AS shot_xg,
+        TRIM(raw_json->'shot'->'outcome'->>'name') AS shot_outcome,
+        TRIM(COALESCE(raw_json->'foul_committed'->'card'->>'name', raw_json->'bad_behaviour'->'card'->>'name')) AS card_type,
+        COALESCE((raw_json->'pass'->>'goal_assist')::boolean, FALSE) AS is_assist,
         raw_json->'related_events' AS related_events,
         raw_json
     FROM source

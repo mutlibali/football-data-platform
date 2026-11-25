@@ -163,40 +163,39 @@ flowchart LR
 ## Phase 5: Analytical Marts & Power BI Reporting
 **Objective:** Deliver the business layer by connecting Power BI directly to the modeled Gold mart tables.
 
-- [ ] **Step 5.1: Connect Power BI to PostgreSQL**
+- [x] **Step 5.1: Connect Power BI to PostgreSQL**
   - Open Power BI Desktop.
   - Select **Get Data $\rightarrow$ PostgreSQL Database**.
   - Server: `localhost:5432`, Database: `football_db`.
-  - Import tables: `dim_matches`, `dim_teams`, `dim_players`, `fct_events`, `fct_take_ons`.
-- [ ] **Step 5.2: Build Executive Tactical Dashboards**
-  - **Page 1: Team Style & Territory**
-    - Possession shares, passing volume, and defensive action zones per club.
-  - **Page 2: 1v1 Take-On Breakdown**
-    - Pitch coordinate scatter/heatmap showing successful take-ons vs. tackles by pitch zone.
-    - Slicers for Attacking Player, Defending Player, and Match.
-  - **Page 3: Defender Duel Leaderboard**
-    - Tackles won %, dribbled past frequency, and duel volume.
-- [ ] **Step 5.3: Save and Export Dashboard**
-  - Save report as `reports/tactical_analytics.pbix`.
-  - Export PDF / high-resolution screenshots for repository documentation.
+  - Import tables: `dim_matches`, `dim_teams`, `dim_players`, `fct_events`, `fct_take_ons` (plus `fct_team_matches`, `dim_date`).
+- [x] **Step 5.2: Build Executive Tactical Dashboards**
+  - **Page 1: Season Story** — Title race, top clubs, KPIs, and standings.
+  - **Page 2: League Table & Form** — Full 20-club table, Home vs Away splits, Recent Form, and Finishing Luck (`Goals minus xG`).
+  - **Page 3: Team Deep Dive** — Match-by-match points, shot outcomes, top contributors, and fixtures.
+  - **Page 4: Attack & Set Pieces** — Shot efficiency, Open Play vs Corners/Free Kicks/Throw-ins/Counters, and 15-minute goal timing.
+  - **Page 5: Defence & Pressing** — Goals conceded, pressing height, high-press intensity vs interceptions, and defensive summary.
+  - **Page 6: Player Scouting** — Top chance creators, scorers vs xG, and full player scouting database.
+- [x] **Step 5.3: Save and Export Dashboard**
+  - Save report as `report.pbip` (`report.Report` + `report.SemanticModel`).
+  - Export high-resolution screenshots of all 6 pages to `docs/images/`.
 - [ ] **Step 5.4: Stage & Commit Phase 5**
-  - `git commit -m "feat(bi): create Power BI tactical analytics and 1v1 take-on report"`
+  - `git commit -m "feat(bi): create Power BI tactical analytics report"`
 
 ---
 
 ## Phase 6: Documentation, Lineage & Final GitHub Release
 **Objective:** Polish the project documentation, generate interactive data catalogs, and publish a portfolio-grade repository.
 
-- [ ] **Step 6.1: Generate dbt Documentation & Lineage Graph**
+- [x] **Step 6.1: Generate dbt Documentation & Lineage Graph**
   - Run: `dbt docs generate`
   - Export lineage DAG image to `docs/images/lineage_graph.png`.
-- [ ] **Step 6.2: Write Production README.md**
+- [x] **Step 6.2: Write Production README.md**
   - Include:
-    - Architecture diagram (Bronze $\rightarrow$ Silver $\rightarrow$ Gold).
+    - Architecture overview (Bronze -> Silver -> Gold).
     - Modern Data Stack overview (Postgres, dbt, Prefect, Power BI).
     - Instructions to run locally with Docker and Prefect.
-    - Data quality test coverage and key metrics.
-    - Power BI dashboard screenshots.
+    - Data quality test coverage (78/78 checks passed).
+    - Power BI dashboard walkthrough and screenshots.
 - [ ] **Step 6.3: Final Commit & Push to GitHub**
   - `git add .`
   - `git commit -m "docs: finalize production README, dbt lineage, and architecture overview"`

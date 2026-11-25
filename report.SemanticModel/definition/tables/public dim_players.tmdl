@@ -1,0 +1,65 @@
+table 'public dim_players'
+	lineageTag: 5a044a73-c642-439b-b581-9ee1f0e8c718
+
+	column player_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 5e827683-7c8e-4099-9bc0-a73fdac7e8f3
+		summarizeBy: none
+		sourceColumn: player_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column player_name
+		dataType: string
+		lineageTag: 50221e94-3921-4ba8-a53b-df5e23e6c7d5
+		summarizeBy: none
+		sourceColumn: player_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column primary_team_name
+		dataType: string
+		lineageTag: bf20b44a-891d-40ca-a9f3-8f29fd24c83a
+		summarizeBy: none
+		sourceColumn: primary_team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column primary_position_name
+		dataType: string
+		lineageTag: 224b7ccf-bd8a-4180-bcf1-c29ca904e1f6
+		summarizeBy: none
+		sourceColumn: primary_position_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column matches_appeared
+		dataType: int64
+		formatString: 0
+		lineageTag: 2c68471f-b654-423c-bfa5-33426330baa1
+		summarizeBy: none
+		sourceColumn: matches_appeared
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_events_recorded
+		dataType: int64
+		formatString: 0
+		lineageTag: ca2b21ab-1b1f-437a-abec-b3cae5112731
+		summarizeBy: none
+		sourceColumn: total_events_recorded
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'public dim_players' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "football_db"),
+				    public_dim_players = Source{[Schema="public",Item="dim_players"]}[Data]
+				in
+				    public_dim_players
+
+	annotation PBI_ResultType = Table
+

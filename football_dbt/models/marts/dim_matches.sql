@@ -5,6 +5,9 @@ WITH matches AS (
 SELECT
     match_id,
     match_date,
+    match_week,
+    stadium_name,
+    referee_name,
     home_team_name,
     away_team_name,
     home_team_score,

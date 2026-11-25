@@ -1,0 +1,32 @@
+relationship AutoDetected_9e9e3925-f3f3-4c7c-9406-37d6cd7e56ca
+	fromColumn: 'public fct_events'.match_id
+	toColumn: 'public dim_matches'.match_id
+
+relationship AutoDetected_0718431a-012b-43b0-a6df-af8a7a43c935
+	fromColumn: 'public fct_take_ons'.match_id
+	toColumn: 'public dim_matches'.match_id
+
+relationship AutoDetected_c706fd81-08f0-462c-af80-eac7bbe70aa7
+	fromColumn: 'public fct_events'.player_name
+	toColumn: 'public dim_players'.player_name
+
+relationship AutoDetected_c381b870-0b20-48f4-bb1e-8931b79e9da7
+	fromColumn: 'public fct_events'.team_name
+	toColumn: 'public dim_teams'.team_name
+
+relationship AutoDetected_b38cc694-f347-43dd-8a52-6a424ef1750c
+	fromColumn: 'public fct_take_ons'.team_name
+	toColumn: 'public dim_teams'.team_name
+
+relationship AutoDetected_dim_date_matches
+	fromColumn: 'public dim_matches'.match_date
+	toColumn: 'public dim_date'.date
+
+relationship AutoDetected_dim_teams_fct_team_matches
+	fromColumn: 'public fct_team_matches'.team_name
+	toColumn: 'public dim_teams'.team_name
+
+relationship AutoDetected_dim_matches_fct_team_matches
+	fromColumn: 'public fct_team_matches'.match_id
+	toColumn: 'public dim_matches'.match_id
+

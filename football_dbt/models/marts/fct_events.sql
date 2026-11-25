@@ -17,6 +17,10 @@ SELECT
     location_x,
     location_y,
     is_successful,
+    shot_xg,
+    shot_outcome,
+    card_type,
+    is_assist,
     possession_team_name,
     play_pattern_name
 FROM events

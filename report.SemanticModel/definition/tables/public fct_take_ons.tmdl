@@ -1,0 +1,135 @@
+table 'public fct_take_ons'
+	lineageTag: e691269a-a0ad-40ba-9957-0bd85592c9c2
+
+	column dribble_event_id
+		dataType: string
+		lineageTag: 62df5f0c-5149-486a-8677-f2d47b166cf8
+		summarizeBy: none
+		sourceColumn: dribble_event_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column match_id
+		dataType: int64
+		formatString: 0
+		lineageTag: dc20081e-f869-4367-9905-0a8079a160e3
+		summarizeBy: none
+		sourceColumn: match_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column period
+		dataType: int64
+		formatString: 0
+		lineageTag: 5f727498-ce2a-42da-8afa-07efa63546f5
+		summarizeBy: sum
+		sourceColumn: period
+
+		annotation SummarizationSetBy = Automatic
+
+	column minute
+		dataType: int64
+		formatString: 0
+		lineageTag: 842f9b56-ac2e-491f-9218-91d3e33b86b7
+		summarizeBy: sum
+		sourceColumn: minute
+
+		annotation SummarizationSetBy = Automatic
+
+	column second
+		dataType: int64
+		formatString: 0
+		lineageTag: 52f50ce6-e097-4b60-a99e-24c47136e94a
+		summarizeBy: sum
+		sourceColumn: second
+
+		annotation SummarizationSetBy = Automatic
+
+	column attacker_name
+		dataType: string
+		lineageTag: a53fa424-e04e-4003-8ad4-4c28457e7586
+		summarizeBy: none
+		sourceColumn: attacker_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column defender_name
+		dataType: string
+		lineageTag: 6cd6531d-d381-4906-9a30-7f254b4e4252
+		summarizeBy: none
+		sourceColumn: defender_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column team_name
+		dataType: string
+		lineageTag: 48ed105a-6c6f-497b-bdd0-a23fae204fa8
+		summarizeBy: none
+		sourceColumn: team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_x
+		dataType: double
+		lineageTag: 9fabe712-8f4d-44db-aa9e-ebcb2a59b587
+		summarizeBy: sum
+		sourceColumn: location_x
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column location_y
+		dataType: double
+		lineageTag: 4c6e3dfa-c839-49ef-8cd4-5a61b2341439
+		summarizeBy: sum
+		sourceColumn: location_y
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column is_successful
+		dataType: boolean
+		lineageTag: 026efe84-f311-4040-82ed-609ab589255a
+		summarizeBy: none
+		sourceColumn: is_successful
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Pitch Zone' =
+			SWITCH(
+				TRUE(),
+				'public fct_take_ons'[location_x] < 40, "Own Third",
+				'public fct_take_ons'[location_x] < 80, "Middle",
+				'public fct_take_ons'[location_x] < 100, "Final Third",
+				"Box Zone"
+			)
+		dataType: string
+		lineageTag: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6e
+		summarizeBy: none
+		sortByColumn: 'Pitch Zone Order'
+
+	column 'Pitch Zone Order' =
+			SWITCH(
+				TRUE(),
+				'public fct_take_ons'[location_x] < 40, 1,
+				'public fct_take_ons'[location_x] < 80, 2,
+				'public fct_take_ons'[location_x] < 100, 3,
+				4
+			)
+		dataType: int64
+		lineageTag: b1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6e
+		summarizeBy: none
+
+	partition 'public fct_take_ons' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "football_db"),
+				    public_fct_take_ons = Source{[Schema="public",Item="fct_take_ons"]}[Data]
+				in
+				    public_fct_take_ons
+
+	annotation PBI_ResultType = Table
+

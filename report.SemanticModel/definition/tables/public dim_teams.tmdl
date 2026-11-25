@@ -1,0 +1,121 @@
+table 'public dim_teams'
+	lineageTag: c9ed668c-8b28-4c5b-9c15-c038887f6f4c
+
+	column team_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 8093ab48-648f-4df6-85a7-326d46a13529
+		summarizeBy: sum
+		sourceColumn: team_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column team_name
+		dataType: string
+		lineageTag: e94e05db-a84b-4a31-ae22-00d4267fbabb
+		summarizeBy: none
+		sourceColumn: team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_matches_played
+		dataType: int64
+		formatString: 0
+		lineageTag: 89b2216c-d9ff-46c2-aa71-cfee8bbbdea0
+		summarizeBy: sum
+		sourceColumn: total_matches_played
+
+		annotation SummarizationSetBy = Automatic
+
+	column home_matches_played
+		dataType: int64
+		formatString: 0
+		lineageTag: a4ff5a4f-643d-43f4-ae8c-328a8ff7ab31
+		summarizeBy: sum
+		sourceColumn: home_matches_played
+
+		annotation SummarizationSetBy = Automatic
+
+	column away_matches_played
+		dataType: int64
+		formatString: 0
+		lineageTag: 39aed023-83ad-42a5-a8c3-53bb7636feca
+		summarizeBy: sum
+		sourceColumn: away_matches_played
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_wins
+		dataType: int64
+		formatString: 0
+		lineageTag: a59cd913-5252-4fe1-8898-df737d910e1e
+		summarizeBy: sum
+		sourceColumn: total_wins
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_draws
+		dataType: int64
+		formatString: 0
+		lineageTag: 9f737586-2ca9-4cb9-b121-5044368763bf
+		summarizeBy: sum
+		sourceColumn: total_draws
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_losses
+		dataType: int64
+		formatString: 0
+		lineageTag: 31be3128-cd7a-4b16-9c96-a63a7a36a583
+		summarizeBy: sum
+		sourceColumn: total_losses
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_goals_scored
+		dataType: int64
+		formatString: 0
+		lineageTag: 444c077a-ece8-43e5-bed0-d968e2c264b3
+		summarizeBy: sum
+		sourceColumn: total_goals_scored
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_goals_conceded
+		dataType: int64
+		formatString: 0
+		lineageTag: 4905deba-3f17-4b96-aaba-6f846cd17722
+		summarizeBy: sum
+		sourceColumn: total_goals_conceded
+
+		annotation SummarizationSetBy = Automatic
+
+	column goal_difference
+		dataType: int64
+		formatString: 0
+		lineageTag: 5d45b865-7abb-4708-80c1-ec9a25991159
+		summarizeBy: sum
+		sourceColumn: goal_difference
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_points
+		dataType: int64
+		formatString: 0
+		lineageTag: e2dfd46e-98d8-46f1-a657-14b973246204
+		summarizeBy: sum
+		sourceColumn: total_points
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'public dim_teams' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "football_db"),
+				    public_dim_teams = Source{[Schema="public",Item="dim_teams"]}[Data]
+				in
+				    public_dim_teams
+
+	annotation PBI_ResultType = Table
+

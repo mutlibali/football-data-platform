@@ -1,0 +1,31 @@
+table Selector
+	lineageTag: e8f1a2b3-c4d5-6e7f-8a9b-0c1d2e3f4a5b
+
+	column Metric
+		lineageTag: f9a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Metric]
+		sortByColumn: SortOrder
+
+	column SortOrder
+		lineageTag: 0a1b2c3d-e4f5-6a7b-8c9d-1e2f3a4b5c6d
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [SortOrder]
+
+	partition Selector = calculated
+		mode: import
+		source =
+				DATATABLE(
+				    "Metric", STRING,
+				    "SortOrder", INTEGER,
+				    {
+				        {"Shots", 1},
+				        {"Goals", 2},
+				        {"xG", 3}
+				    }
+				)
+
+	annotation PBI_Id = e8f1a2b3c4d56e7f8a9b0c1d2e3f4a5b
+

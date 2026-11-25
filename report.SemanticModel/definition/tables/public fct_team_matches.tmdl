@@ -1,0 +1,102 @@
+table 'public fct_team_matches'
+	lineageTag: f1a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+
+	column match_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 01a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		sourceColumn: match_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column match_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 12a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		sourceColumn: match_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column match_week
+		dataType: int64
+		formatString: 0
+		lineageTag: 23a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: sum
+		sourceColumn: match_week
+
+		annotation SummarizationSetBy = Automatic
+
+	column team_name
+		dataType: string
+		lineageTag: 34a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		sourceColumn: team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column opponent_name
+		dataType: string
+		lineageTag: 45a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		sourceColumn: opponent_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column venue
+		dataType: string
+		lineageTag: 56a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		sourceColumn: venue
+
+		annotation SummarizationSetBy = Automatic
+
+	column goals_for
+		dataType: int64
+		formatString: 0
+		lineageTag: 67a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: sum
+		sourceColumn: goals_for
+
+		annotation SummarizationSetBy = Automatic
+
+	column goals_against
+		dataType: int64
+		formatString: 0
+		lineageTag: 78a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: sum
+		sourceColumn: goals_against
+
+		annotation SummarizationSetBy = Automatic
+
+	column result
+		dataType: string
+		lineageTag: 89a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: none
+		sourceColumn: result
+
+		annotation SummarizationSetBy = Automatic
+
+	column points
+		dataType: int64
+		formatString: 0
+		lineageTag: 90a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c
+		summarizeBy: sum
+		sourceColumn: points
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'public fct_team_matches' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "football_db"),
+				    public_fct_team_matches = Source{[Schema="public",Item="fct_team_matches"]}[Data]
+				in
+				    public_fct_team_matches
+
+	annotation PBI_ResultType = Table
+

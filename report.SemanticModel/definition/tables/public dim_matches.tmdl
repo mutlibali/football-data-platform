@@ -1,0 +1,110 @@
+table 'public dim_matches'
+	lineageTag: 57170a93-3488-445b-90ba-f4effa234d3f
+
+	column match_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 23ccca15-2455-425c-ad3d-d9c1ea69d0ee
+		summarizeBy: none
+		sourceColumn: match_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column match_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 47bb9479-b856-4305-9254-9d09abdefdf3
+		summarizeBy: none
+		sourceColumn: match_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column home_team_name
+		dataType: string
+		lineageTag: 8d435a02-8d62-4196-8f22-6f0b77f5fde8
+		summarizeBy: none
+		sourceColumn: home_team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column away_team_name
+		dataType: string
+		lineageTag: ae0d3201-c2a1-478f-93e1-f57780b7b871
+		summarizeBy: none
+		sourceColumn: away_team_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column home_team_score
+		dataType: int64
+		formatString: 0
+		lineageTag: 21ff80ba-a242-42e0-bbff-7c79d1157955
+		summarizeBy: sum
+		sourceColumn: home_team_score
+
+		annotation SummarizationSetBy = Automatic
+
+	column away_team_score
+		dataType: int64
+		formatString: 0
+		lineageTag: 76f69940-b542-48c2-9893-23e66dff2fa8
+		summarizeBy: sum
+		sourceColumn: away_team_score
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_goals
+		dataType: int64
+		formatString: 0
+		lineageTag: d4bcd6af-f55e-4c26-bea7-bee52f0a9275
+		summarizeBy: sum
+		sourceColumn: total_goals
+
+		annotation SummarizationSetBy = Automatic
+
+	column match_result
+		dataType: string
+		lineageTag: b39af4fb-b2ef-40db-9204-37b68ac78c8c
+		summarizeBy: none
+		sourceColumn: match_result
+
+		annotation SummarizationSetBy = Automatic
+
+	column match_week
+		dataType: int64
+		formatString: 0
+		lineageTag: 7a8b9c1d-2e3f-4a5b-6c7d-8e9f0a1b2c3d
+		summarizeBy: sum
+		sourceColumn: match_week
+
+		annotation SummarizationSetBy = Automatic
+
+	column stadium_name
+		dataType: string
+		lineageTag: 8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e
+		summarizeBy: none
+		sourceColumn: stadium_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column referee_name
+		dataType: string
+		lineageTag: 9c0d1e2f-3a4b-5c6d-7e8f-9a0b1c2d3e4f
+		summarizeBy: none
+		sourceColumn: referee_name
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'public dim_matches' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "football_db"),
+				    public_dim_matches = Source{[Schema="public",Item="dim_matches"]}[Data]
+				in
+				    public_dim_matches
+
+	annotation PBI_ResultType = Table
+
